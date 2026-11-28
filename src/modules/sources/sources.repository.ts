@@ -28,3 +28,33 @@ export interface SourcesRepository {
 
   findById(id: number): Promise<SourceDetail | null>;
 }
+
+export type SourceType = 'book' | 'census' | 'article' | 'archive' | 'website' | 'oral_history';
+
+export interface SourceCreationInput {
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  url: string | null;
+  publicationYear: number | null;
+  type: SourceType;
+}
+
+export interface CreatedSource extends SourceCreationInput {
+  id: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface SourceCreationContext {
+  requestId: string;
+  occurredAt: Date;
+}
+
+export interface SourceCreationRepository {
+  createSource(
+    input: SourceCreationInput,
+    actorId: string,
+    context: SourceCreationContext,
+  ): Promise<CreatedSource>;
+}

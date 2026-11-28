@@ -1,31 +1,65 @@
 # ADR-0008: Geocoding provider and resilience
 
-- **Status:** Deferred
-- **Date:** 2026-11-27
-- **Deciders:** None recorded
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Deciders:** Qaryati team
 - **Related decisions:** #21, #22, #23, #24, #25
 
 ## Context
 
-The course specification requires an external API integration that can tolerate timeouts and failures, defines retry behavior, respects provider rate limits, and keeps provider-specific details behind an abstraction. `TeamDecisions.md` leaves provider, timeout, retry, rate-limit, and cache decisions open. The starter guide proposes Nominatim and describes resilience requirements, but those proposals do not establish team agreement.
+Qaryati needs optional village-name geocoding while keeping the public village
+read path available when an external provider is slow or unavailable. The adapter
+must remain independent of provider-specific HTTP details, cache successful
+results, identify the application, and respect the selected provider's usage
+policy.
+
+The official [Nominatim Usage Policy](https://operations.osmfoundation.org/policies/nominatim/)
+sets an absolute maximum of one request per second, requires an identifying
+`User-Agent` or `Referer`, and requires clients to cache results. Its public
+service is not a suitable direct dependency for multi-machine or distributed
+geocoding workloads.
 
 ## Decision
 
-No provider or resilience policy is finalized in `TeamDecisions.md`. The provider-abstraction interface is **Not yet verified**. The 1 request/second throttle is process-local; multi-instance deployments are not covered. Treat provider selection, timeout and failure behavior, retry policy, rate limiting, and geocoding cache policy as unresolved.
+- Use OpenStreetMap Nominatim behind the `GeocodingProvider` interface.
+- Use a 4,000 ms total request budget, including time waiting for the local
+  throttle. Abort the HTTP request at the deadline.
+- Do not automatically retry user-facing requests. On timeout, network failure,
+  unsuccessful HTTP status, malformed data, or exhausted throttle budget, return
+  no coordinates and let the village response proceed without enrichment.
+- Serialize outbound requests through a process-wide throttle, starting at most
+  one request per second. Cache successful non-empty results for 24 hours in the
+  existing LRU-backed `Cache`; do not cache empty results or failures.
+- Require the application to provide an identifying `User-Agent`. Replace the
+  example contact in `.env.example` with a maintained project contact in each
+  deployment configuration.
+- Do not send direct public Nominatim traffic from multiple application
+  instances. A multi-instance deployment must use a compliant single-machine
+  outbound arrangement or select another provider after a team decision.
+
+The adapter is independent and is not mounted into the village detail endpoint
+by this change. Downstream consumers must also follow any applicable
+OpenStreetMap attribution requirements.
 
 ## Alternatives considered
 
-None recorded as agreed or rejected in `TeamDecisions.md`. The starter guide mentions OpenStreetMap Nominatim as a proposal, not a confirmed provider.
+- Automatic retries: rejected for user-facing traffic to avoid request
+  amplification and to follow the agreed team decision.
+- Negative/error caching: rejected because transient provider failures must not
+  be persisted as successful geocoding results.
+- Direct multi-instance requests: rejected because process-local throttling
+  cannot enforce a single-machine public-service limit.
 
 ## Consequences
 
-Until the team selects an approach, no implementation should assume a provider, retry strategy, or shared rate-limit mechanism. A process-local throttle cannot coordinate request rates across multiple API instances.
+Geocoding is best-effort: a provider failure is represented by an empty result,
+not an application error that blocks village reads. The process-wide throttle
+and LRU cache satisfy the agreed single-instance design but are not shared across
+hosts. The public provider must be deliberately enabled and monitored; workloads
+that exceed its policy require a different arrangement.
 
 ## Implementation status
 
-Known gap: `src/integrations/geocoding/` contains only a placeholder; no provider abstraction, adapter, timeout/retry behavior, or throttle was verified in code.
-
-## Open questions
-
-- The spec requires the external API to handle timeouts and failures, define retry behaviour, respect rate limits, and keep provider details behind an abstraction. Record the provider-abstraction interface as "Not yet verified." The 1 request/second throttle is process-local; state that multi-instance deployments are not covered.
-- Which provider, timeout and failure behavior, retry policy, rate-limit mechanism, and cache policy will the team select?
+`src/integrations/geocoding/` contains the provider interface and a Nominatim
+adapter with mocked-HTTP tests. Wiring it into village detail remains integration
+ticket INT-04.
