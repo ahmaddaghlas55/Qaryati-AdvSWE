@@ -129,7 +129,9 @@ git diff --stat
 
 Record any warning you accept here, with the reason:
 
-- _(none yet)_
+- info.license.url: license name set, URL not added. Accepted.
+- servers localhost: local-development server. Accepted.
+- 4XX responses on /health, /ready, /api/v1/governorates: these routes return no client-error responses. Accepted.
 ---
 ###Prompt:
 Read docs/todo-public-api-followups.md. Do not edit any code or docs yet.
