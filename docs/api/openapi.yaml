@@ -2,15 +2,20 @@ openapi: 3.0.3
 info:
   title: Qaryati Public API
   version: '1.0.0'
+  license:
+    name: Proprietary
   description: >
     Current public read API. This specification excludes authentication,
     write, review, and future population or event routes.
 servers:
   - url: http://localhost:3000
 
+security: []
+
 paths:
   /health:
     get:
+      operationId: getHealth
       summary: Process liveness
       responses:
         '200':
@@ -25,6 +30,7 @@ paths:
                     example: Alive
   /ready:
     get:
+      operationId: getReady
       summary: Database readiness
       responses:
         '200':
@@ -45,6 +51,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v1/governorates:
     get:
+      operationId: listGovernorates
       summary: List governorates
       responses:
         '200':
@@ -60,6 +67,7 @@ paths:
                       $ref: '#/components/schemas/Governorate'
   /api/v1/governorates/{slug}:
     get:
+      operationId: getGovernorate
       summary: Get governorate
       parameters:
         - $ref: '#/components/parameters/Slug'
@@ -79,6 +87,7 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/governorates/{slug}/villages:
     get:
+      operationId: listGovernorateVillages
       summary: List public villages in a governorate
       parameters:
         - $ref: '#/components/parameters/Slug'
@@ -99,6 +108,7 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/villages:
     get:
+      operationId: listVillages
       summary: List public villages
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -123,6 +133,7 @@ paths:
           $ref: '#/components/responses/ValidationError'
   /api/v1/villages/{slug}:
     get:
+      operationId: getVillage
       summary: Get public village detail
       parameters:
         - $ref: '#/components/parameters/Slug'
@@ -142,6 +153,7 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/villages/{slug}/names:
     get:
+      operationId: listVillageNames
       summary: Get current verified village names
       parameters:
         - $ref: '#/components/parameters/Slug'
@@ -163,6 +175,7 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/villages/{slug}/names/history:
     get:
+      operationId: listVillageNameHistory
       summary: Get public verified and superseded village name history
       parameters:
         - $ref: '#/components/parameters/Slug'
@@ -184,6 +197,7 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/sources:
     get:
+      operationId: listSources
       summary: List sources
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -212,6 +226,7 @@ paths:
           $ref: '#/components/responses/ValidationError'
   /api/v1/sources/{id}:
     get:
+      operationId: getSource
       summary: Get source detail
       parameters:
         - name: id
