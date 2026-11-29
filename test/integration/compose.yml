@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: qaryati_test
+      POSTGRES_USER: qaryati_test
+      POSTGRES_PASSWORD: qaryati_test_only
+    ports:
+      - "127.0.0.1:55434:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "qaryati_test", "-d", "qaryati_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

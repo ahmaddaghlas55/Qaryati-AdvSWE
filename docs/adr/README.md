@@ -5,11 +5,11 @@ Purpose: record significant technical decisions, their context, and their trade-
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-tech-stack.md) | Technology stack | Accepted |
-| [0002](0002-modular-monolith.md) | Modular monolith | Accepted |
+| [0002](0002-modular-monolith.md) | Monolithic Layered Architecture | Accepted |
 | [0004](0004-append-only-audit-log.md) | Database-enforced append-only audit log | Accepted |
 | [0005](0005-orm-choice.md) | Prisma and raw SQL policy | Accepted |
-| [0006](0006-caching-strategy.md) | Cache behind an interface | Accepted |
-| [0007](0007-public-historical-name-visibility.md) | Public historical name visibility | Proposed |
+| [0006](0006-caching-strategy.md) | In-Memory LRU Caching | Accepted |
+| [0007](0007-public-historical-name-visibility.md) | Public Historical Name Visibility | Accepted |
 | [0008](0008-geocoding-provider-and-resilience.md) | Geocoding provider and resilience | Proposed |
 | [0009](0009-roles-and-verification-workflow.md) | Roles and verification workflow | Proposed |
 | [0010](0010-authentication-tokens-and-hashing.md) | Authentication tokens and hashing | Proposed |
