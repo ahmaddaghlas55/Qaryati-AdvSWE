@@ -6,8 +6,21 @@ import { disconnectPrisma } from './shared/db/prisma';
 import { logger } from './shared/logging/logger';
 
 const server = createServer(createApp());
-server.listen(container.config.PORT, () => {
-  logger.info({ port: container.config.PORT }, 'Qaryati API listening');
+
+async function start(): Promise<void> {
+  await container.authService.bootstrapInitialAdmin(
+    container.config.ADMIN_BOOTSTRAP_EMAIL,
+    container.config.ADMIN_BOOTSTRAP_PASSWORD,
+  );
+  server.listen(container.config.PORT, () => {
+    logger.info({ port: container.config.PORT }, 'Qaryati API listening');
+  });
+}
+
+void start().catch(async (error: unknown) => {
+  logger.error({ err: error }, 'Qaryati API startup failed');
+  process.exitCode = 1;
+  await disconnectPrisma();
 });
 
 let shuttingDown = false;
