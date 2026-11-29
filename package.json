@@ -4,7 +4,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "node --watch -r ts-node/register src/server.ts",
-    "build": "tsc && cp -r dist/src/. dist/",
+    "build": "tsc && node -e \"require('node:fs').cpSync('dist/src', 'dist', { recursive: true })\"",
     "start": "node dist/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

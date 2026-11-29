@@ -1,4 +1,8 @@
-# ADR-0006: Cache behind an interface
+# ADR-0006: In-Memory LRU Caching
+
+- **Status** Accepted
+- **Date** 2026-11-29
+- **Related decisions** [Caching strategy (#5)](../team-decisions.md#5--caching-strategy) and [geocoding cache (#25)](../team-decisions.md#25--geocoding-cache)
 
 ## Context
 
@@ -6,12 +10,12 @@ Public verified village reads, static lookups, geocoder responses, and possibly 
 
 ## Decision
 
-Start with an in-memory LRU implementation behind the `Cache` interface. Cache only public verified data, near-static lookups, geocoder responses, and measured search hot spots. Do not cache authenticated responses, proposed data, review queues, audit logs, or writes.
+Use an in-memory LRU behind the `Cache` interface for the agreed scope. Eligible entries are public verified data, near-static lookups, measured search hot spots, and successful geocoding results. Geocoding successes have a 24-hour TTL and use a separate TTL from the generic `CACHE_TTL_SECONDS` setting. Authenticated responses, unreviewed data, review queues, audit logs, writes, and unsuccessful geocoding lookups stay outside the cache.
 
 ## Alternatives considered
 
-Redis provides shared cache state but adds an operational dependency before load testing demonstrates the need. No cache would miss the assignment's planned abstraction and performance experiment.
+Redis provides shared cache state and adds an operational dependency. Serving every request directly gives immediate visibility of committed changes and leaves repeated database reads or provider calls on the request path.
 
 ## Consequences
 
-The cache is simple and swappable. Multiple API instances will not share entries until a Redis adapter is added, and invalidation must be tied to verified fact changes.
+Entries are process-local and disappear on restart. Service adoption requires invalidation after changes to verified facts. The existing adapter has a 500-entry capacity and accepts TTLs per entry. The container constructs it, and the mounted public read services currently query PostgreSQL directly.
