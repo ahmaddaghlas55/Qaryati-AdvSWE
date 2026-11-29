@@ -29,8 +29,9 @@ export const villageSubmissionSchema = z.object({
   supersedesId: optionalId,
 });
 
-export const villageNameSubmissionSchema = z.object({
-  villageId: positiveId,
+export const villageSlugSchema = slug;
+
+export const villageNameSubmissionBodySchema = z.object({
   value: z.string().trim().min(1).max(300),
   valueNormalized: z.string().trim().max(300).nullable().optional(),
   language: z.enum(['ar', 'en']),
@@ -43,13 +44,21 @@ export const villageNameSubmissionSchema = z.object({
   supersedesId: optionalId,
 });
 
+export const villageNameSubmissionSchema = villageNameSubmissionBodySchema.extend({
+  villageId: positiveId,
+});
+
 export const populationSubmissionSchema = z.object({
   villageId: positiveId,
-  value: z.number().int().min(0),
+  value: z.number().int().min(1),
   referenceDate: dateOnly,
   datePrecision,
   sourceId: positiveId,
   supersedesId: optionalId,
+});
+
+export const populationSubmissionBodySchema = populationSubmissionSchema.omit({
+  villageId: true,
 });
 
 export const historicalEventSubmissionSchema = z.object({
@@ -60,6 +69,10 @@ export const historicalEventSubmissionSchema = z.object({
   datePrecision,
   sourceId: positiveId,
   supersedesId: optionalId,
+});
+
+export const historicalEventSubmissionBodySchema = historicalEventSubmissionSchema.omit({
+  villageId: true,
 });
 
 export const submissionIdSchema = positiveId;

@@ -15,12 +15,16 @@ import {
 } from '../../shared/errors/app-error';
 import { SystemClock, type Clock } from '../../shared/time/clock';
 import {
+  historicalEventSubmissionBodySchema,
   historicalEventSubmissionSchema,
+  populationSubmissionBodySchema,
   populationSubmissionSchema,
   requestIdSchema,
   reviewNoteSchema,
   submissionIdSchema,
+  villageNameSubmissionBodySchema,
   villageNameSubmissionSchema,
+  villageSlugSchema,
   villageSubmissionSchema,
 } from './submissions.schemas';
 import type {
@@ -55,6 +59,20 @@ export class SubmissionsService {
     return this.propose(this.parseDraft('villageName', input), actor, requestId);
   }
 
+  async proposeVillageNameForSlug(
+    slug: unknown,
+    input: unknown,
+    actor: AuthActor,
+    requestId: string,
+  ): Promise<SubmissionRecord> {
+    const validSlug = parse(villageSlugSchema, slug, 'Invalid village slug');
+    const name = parse(villageNameSubmissionBodySchema, input);
+    const villageId = await this.repository.findVillageIdBySlug(validSlug);
+    if (!villageId) throw new NotFoundError('Village not found');
+
+    return this.proposeVillageName({ ...name, villageId }, actor, requestId);
+  }
+
   async proposePopulation(
     input: unknown,
     actor: AuthActor,
@@ -63,12 +81,40 @@ export class SubmissionsService {
     return this.propose(this.parseDraft('population', input), actor, requestId);
   }
 
+  async proposePopulationForSlug(
+    slug: unknown,
+    input: unknown,
+    actor: AuthActor,
+    requestId: string,
+  ): Promise<SubmissionRecord> {
+    const validSlug = parse(villageSlugSchema, slug, 'Invalid village slug');
+    const population = parse(populationSubmissionBodySchema, input);
+    const villageId = await this.repository.findVillageIdBySlug(validSlug);
+    if (!villageId) throw new NotFoundError('Village not found');
+
+    return this.proposePopulation({ ...population, villageId }, actor, requestId);
+  }
+
   async proposeHistoricalEvent(
     input: unknown,
     actor: AuthActor,
     requestId: string,
   ): Promise<SubmissionRecord> {
     return this.propose(this.parseDraft('historicalEvent', input), actor, requestId);
+  }
+
+  async proposeHistoricalEventForSlug(
+    slug: unknown,
+    input: unknown,
+    actor: AuthActor,
+    requestId: string,
+  ): Promise<SubmissionRecord> {
+    const validSlug = parse(villageSlugSchema, slug, 'Invalid village slug');
+    const event = parse(historicalEventSubmissionBodySchema, input);
+    const villageId = await this.repository.findVillageIdBySlug(validSlug);
+    if (!villageId) throw new NotFoundError('Village not found');
+
+    return this.proposeHistoricalEvent({ ...event, villageId }, actor, requestId);
   }
 
   async updateOwnPending(
@@ -249,9 +295,9 @@ export class SubmissionsService {
 
   private validatePopulationYear(draft: SubmissionDraft): void {
     if (draft.kind !== 'population') return;
-    const year = Number(draft.data.referenceDate.slice(0, 4));
-    if (year > this.clock.now().getUTCFullYear()) {
-      throw new DomainRuleViolationError('Population reference year cannot be in the future');
+    const referenceDate = new Date(`${draft.data.referenceDate}T00:00:00.000Z`);
+    if (referenceDate > this.clock.now()) {
+      throw new DomainRuleViolationError('Population reference date cannot be in the future');
     }
   }
 

@@ -30,9 +30,12 @@ export function createApp() {
 
   app.use('/api/v1/auth', container.authRouter);
   app.use('/api/v1/users', container.userRoleRouter);
+  app.use('/api/v1', container.submissionsRouter);
   app.use('/api/v1/governorates', createGovernorateRouter(container.governorateController));
   app.use('/api/v1/villages', createVillageRouter(container.villageController, container.villageNamesController));
   app.use('/api/v1/sources', createSourcesRouter(container.sourcesController));
+  app.use('/api/v1/sources', container.sourceCreationRouter);
+  app.use('/api/v1', container.verificationRouter);
 
   // Error handling middleware should be the last middleware added
   app.use(notFoundHandler);
