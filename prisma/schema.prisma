@@ -8,23 +8,35 @@ datasource db {
 }
 
 model AppUser {
-  id                        BigInt             @id @default(autoincrement())
-  email                     String             @unique
-  passwordHash              String             @map("password_hash")
-  role                      String             @default("contributor")
-  isActive                  Boolean            @default(true) @map("is_active")
-  createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  refreshTokens             RefreshToken[]
-  auditLogs                 AuditLog[]
-  villagesCreated           Village[]          @relation("VillageCreatedBy")
-  villagesReviewed          Village[]          @relation("VillageReviewedBy")
-  villageNamesCreated       VillageName[]      @relation("VillageNameCreatedBy")
-  villageNamesReviewed      VillageName[]      @relation("VillageNameReviewedBy")
-  sourcesCreated            Source[]           @relation("SourceCreatedBy")
-  populationRecordsCreated  PopulationRecord[] @relation("PopulationCreatedBy")
-  populationRecordsReviewed PopulationRecord[] @relation("PopulationReviewedBy")
-  historicalEventsCreated   HistoricalEvent[]  @relation("HistoricalEventCreatedBy")
-  historicalEventsReviewed  HistoricalEvent[]  @relation("HistoricalEventReviewedBy")
+  id                          BigInt               @id @default(autoincrement())
+  email                       String               @unique
+  passwordHash                String               @map("password_hash")
+  role                        String               @default("contributor")
+  isActive                    Boolean              @default(true) @map("is_active")
+  createdAt                   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  refreshTokens               RefreshToken[]
+  auditLogs                   AuditLog[]
+  villagesCreated             Village[]            @relation("VillageCreatedBy")
+  villagesReviewed            Village[]            @relation("VillageReviewedBy")
+  villageNamesCreated         VillageName[]        @relation("VillageNameCreatedBy")
+  villageNamesReviewed        VillageName[]        @relation("VillageNameReviewedBy")
+  sourcesCreated              Source[]             @relation("SourceCreatedBy")
+  populationRecordsCreated    PopulationRecord[]   @relation("PopulationCreatedBy")
+  populationRecordsReviewed   PopulationRecord[]   @relation("PopulationReviewedBy")
+  historicalEventsCreated     HistoricalEvent[]    @relation("HistoricalEventCreatedBy")
+  historicalEventsReviewed    HistoricalEvent[]    @relation("HistoricalEventReviewedBy")
+  villageLocationsCreated     VillageLocation[]    @relation("VillageLocationCreatedBy")
+  villageLocationsReviewed    VillageLocation[]    @relation("VillageLocationReviewedBy")
+  geographicRelationsCreated  GeographicRelation[] @relation("GeographicRelationCreatedBy")
+  geographicRelationsReviewed GeographicRelation[] @relation("GeographicRelationReviewedBy")
+  landmarksCreated            Landmark[]           @relation("LandmarkCreatedBy")
+  landmarksReviewed           Landmark[]           @relation("LandmarkReviewedBy")
+  culturalItemsCreated        CulturalItem[]       @relation("CulturalItemCreatedBy")
+  culturalItemsReviewed       CulturalItem[]       @relation("CulturalItemReviewedBy")
+  economicActivitiesCreated   EconomicActivity[]   @relation("EconomicActivityCreatedBy")
+  economicActivitiesReviewed  EconomicActivity[]   @relation("EconomicActivityReviewedBy")
+  facilitiesCreated           Facility[]           @relation("FacilityCreatedBy")
+  facilitiesReviewed          Facility[]           @relation("FacilityReviewedBy")
 
   @@map("app_users")
 }
@@ -70,15 +82,22 @@ model Village {
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  governorate       Governorate        @relation(fields: [governorateId], references: [id])
-  supersedes        Village?           @relation("VillageSupersession", fields: [supersedesId], references: [id])
-  supersededBy      Village[]          @relation("VillageSupersession")
-  source            Source?            @relation(fields: [sourceId], references: [id])
-  creator           AppUser            @relation("VillageCreatedBy", fields: [createdBy], references: [id])
-  reviewer          AppUser?           @relation("VillageReviewedBy", fields: [reviewedBy], references: [id])
-  names             VillageName[]
-  populationRecords PopulationRecord[]
-  historicalEvents  HistoricalEvent[]
+  governorate         Governorate          @relation(fields: [governorateId], references: [id])
+  supersedes          Village?             @relation("VillageSupersession", fields: [supersedesId], references: [id])
+  supersededBy        Village[]            @relation("VillageSupersession")
+  source              Source?              @relation(fields: [sourceId], references: [id])
+  creator             AppUser              @relation("VillageCreatedBy", fields: [createdBy], references: [id])
+  reviewer            AppUser?             @relation("VillageReviewedBy", fields: [reviewedBy], references: [id])
+  names               VillageName[]
+  locations           VillageLocation[]
+  geographicRelations GeographicRelation[] @relation("GeographicRelationVillage")
+  relatedByRelations  GeographicRelation[] @relation("GeographicRelationRelatedVillage")
+  populationRecords   PopulationRecord[]
+  historicalEvents    HistoricalEvent[]
+  landmarks           Landmark[]
+  culturalItems       CulturalItem[]
+  economicActivities  EconomicActivity[]
+  facilities          Facility[]
 
   @@index([governorateId])
   @@index([status])
@@ -131,11 +150,17 @@ model Source {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  creator           AppUser            @relation("SourceCreatedBy", fields: [createdBy], references: [id])
-  villages          Village[]
-  villageNames      VillageName[]
-  populationRecords PopulationRecord[]
-  historicalEvents  HistoricalEvent[]
+  creator             AppUser              @relation("SourceCreatedBy", fields: [createdBy], references: [id])
+  villages            Village[]
+  villageNames        VillageName[]
+  populationRecords   PopulationRecord[]
+  historicalEvents    HistoricalEvent[]
+  villageLocations    VillageLocation[]
+  geographicRelations GeographicRelation[]
+  landmarks           Landmark[]
+  culturalItems       CulturalItem[]
+  economicActivities  EconomicActivity[]
+  facilities          Facility[]
 
   @@index([type])
   @@map("sources")
@@ -201,6 +226,197 @@ model HistoricalEvent {
   @@index([status, deletedAt])
   @@index([sourceId])
   @@map("historical_events")
+}
+
+model VillageLocation {
+  id           BigInt    @id @default(autoincrement())
+  villageId    BigInt    @map("village_id")
+  latitude     Decimal   @db.Decimal(9, 6)
+  longitude    Decimal   @db.Decimal(9, 6)
+  description  String?   @db.Text
+  origin       String
+  status       String    @default("proposed")
+  supersedesId BigInt?   @map("supersedes_id")
+  sourceId     BigInt?   @map("source_id")
+  createdBy    BigInt    @map("created_by")
+  reviewedBy   BigInt?   @map("reviewed_by")
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote   String?   @map("review_note") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  village      Village           @relation(fields: [villageId], references: [id])
+  supersedes   VillageLocation?  @relation("VillageLocationSupersession", fields: [supersedesId], references: [id])
+  supersededBy VillageLocation[] @relation("VillageLocationSupersession")
+  source       Source?           @relation(fields: [sourceId], references: [id])
+  creator      AppUser           @relation("VillageLocationCreatedBy", fields: [createdBy], references: [id])
+  reviewer     AppUser?          @relation("VillageLocationReviewedBy", fields: [reviewedBy], references: [id])
+
+  @@index([villageId])
+  @@index([status, deletedAt])
+  @@index([sourceId])
+  @@map("village_locations")
+}
+
+model GeographicRelation {
+  id               BigInt    @id @default(autoincrement())
+  villageId        BigInt    @map("village_id")
+  placeNameAr      String    @map("place_name_ar")
+  placeNameEn      String    @map("place_name_en")
+  placeType        String    @map("place_type")
+  relatedVillageId BigInt?   @map("related_village_id")
+  relation         String
+  status           String    @default("proposed")
+  supersedesId     BigInt?   @map("supersedes_id")
+  sourceId         BigInt?   @map("source_id")
+  createdBy        BigInt    @map("created_by")
+  reviewedBy       BigInt?   @map("reviewed_by")
+  reviewedAt       DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote       String?   @map("review_note") @db.Text
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  village        Village              @relation("GeographicRelationVillage", fields: [villageId], references: [id])
+  relatedVillage Village?             @relation("GeographicRelationRelatedVillage", fields: [relatedVillageId], references: [id])
+  supersedes     GeographicRelation?  @relation("GeographicRelationSupersession", fields: [supersedesId], references: [id])
+  supersededBy   GeographicRelation[] @relation("GeographicRelationSupersession")
+  source         Source?              @relation(fields: [sourceId], references: [id])
+  creator        AppUser              @relation("GeographicRelationCreatedBy", fields: [createdBy], references: [id])
+  reviewer       AppUser?             @relation("GeographicRelationReviewedBy", fields: [reviewedBy], references: [id])
+
+  @@index([villageId])
+  @@index([relatedVillageId])
+  @@index([status, deletedAt])
+  @@index([sourceId])
+  @@map("geographic_relations")
+}
+
+model Landmark {
+  id               BigInt    @id @default(autoincrement())
+  villageId        BigInt    @map("village_id")
+  nameAr           String    @map("name_ar")
+  nameEn           String    @map("name_en")
+  type             String
+  description      String?   @db.Text
+  latitude         Decimal?  @db.Decimal(9, 6)
+  longitude        Decimal?  @db.Decimal(9, 6)
+  protectionStatus String    @default("none") @map("protection_status")
+  status           String    @default("proposed")
+  supersedesId     BigInt?   @map("supersedes_id")
+  sourceId         BigInt?   @map("source_id")
+  createdBy        BigInt    @map("created_by")
+  reviewedBy       BigInt?   @map("reviewed_by")
+  reviewedAt       DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote       String?   @map("review_note") @db.Text
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  village      Village    @relation(fields: [villageId], references: [id])
+  supersedes   Landmark?  @relation("LandmarkSupersession", fields: [supersedesId], references: [id])
+  supersededBy Landmark[] @relation("LandmarkSupersession")
+  source       Source?    @relation(fields: [sourceId], references: [id])
+  creator      AppUser    @relation("LandmarkCreatedBy", fields: [createdBy], references: [id])
+  reviewer     AppUser?   @relation("LandmarkReviewedBy", fields: [reviewedBy], references: [id])
+
+  @@index([villageId])
+  @@index([status, deletedAt])
+  @@index([sourceId])
+  @@map("landmarks")
+}
+
+model CulturalItem {
+  id           BigInt    @id @default(autoincrement())
+  villageId    BigInt    @map("village_id")
+  category     String
+  nameAr       String    @map("name_ar")
+  nameEn       String    @map("name_en")
+  description  String?   @db.Text
+  status       String    @default("proposed")
+  supersedesId BigInt?   @map("supersedes_id")
+  sourceId     BigInt?   @map("source_id")
+  createdBy    BigInt    @map("created_by")
+  reviewedBy   BigInt?   @map("reviewed_by")
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote   String?   @map("review_note") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  village      Village        @relation(fields: [villageId], references: [id])
+  supersedes   CulturalItem?  @relation("CulturalItemSupersession", fields: [supersedesId], references: [id])
+  supersededBy CulturalItem[] @relation("CulturalItemSupersession")
+  source       Source?        @relation(fields: [sourceId], references: [id])
+  creator      AppUser        @relation("CulturalItemCreatedBy", fields: [createdBy], references: [id])
+  reviewer     AppUser?       @relation("CulturalItemReviewedBy", fields: [reviewedBy], references: [id])
+
+  @@index([villageId])
+  @@index([status, deletedAt])
+  @@index([sourceId])
+  @@map("cultural_items")
+}
+
+model EconomicActivity {
+  id           BigInt    @id @default(autoincrement())
+  villageId    BigInt    @map("village_id")
+  category     String
+  nameAr       String    @map("name_ar")
+  nameEn       String    @map("name_en")
+  description  String?   @db.Text
+  status       String    @default("proposed")
+  supersedesId BigInt?   @map("supersedes_id")
+  sourceId     BigInt?   @map("source_id")
+  createdBy    BigInt    @map("created_by")
+  reviewedBy   BigInt?   @map("reviewed_by")
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote   String?   @map("review_note") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  village      Village            @relation(fields: [villageId], references: [id])
+  supersedes   EconomicActivity?  @relation("EconomicActivitySupersession", fields: [supersedesId], references: [id])
+  supersededBy EconomicActivity[] @relation("EconomicActivitySupersession")
+  source       Source?            @relation(fields: [sourceId], references: [id])
+  creator      AppUser            @relation("EconomicActivityCreatedBy", fields: [createdBy], references: [id])
+  reviewer     AppUser?           @relation("EconomicActivityReviewedBy", fields: [reviewedBy], references: [id])
+
+  @@index([villageId])
+  @@index([status, deletedAt])
+  @@index([sourceId])
+  @@map("economic_activities")
+}
+
+model Facility {
+  id           BigInt    @id @default(autoincrement())
+  villageId    BigInt    @map("village_id")
+  type         String
+  nameAr       String    @map("name_ar")
+  nameEn       String    @map("name_en")
+  status       String    @default("proposed")
+  supersedesId BigInt?   @map("supersedes_id")
+  sourceId     BigInt?   @map("source_id")
+  createdBy    BigInt    @map("created_by")
+  reviewedBy   BigInt?   @map("reviewed_by")
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote   String?   @map("review_note") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  village      Village    @relation(fields: [villageId], references: [id])
+  supersedes   Facility?  @relation("FacilitySupersession", fields: [supersedesId], references: [id])
+  supersededBy Facility[] @relation("FacilitySupersession")
+  source       Source?    @relation(fields: [sourceId], references: [id])
+  creator      AppUser    @relation("FacilityCreatedBy", fields: [createdBy], references: [id])
+  reviewer     AppUser?   @relation("FacilityReviewedBy", fields: [reviewedBy], references: [id])
+
+  @@index([villageId])
+  @@index([status, deletedAt])
+  @@index([sourceId])
+  @@map("facilities")
 }
 
 model AuditLog {
