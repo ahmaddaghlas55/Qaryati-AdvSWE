@@ -39,6 +39,14 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     private readonly unitOfWork: UnitOfWork = new UnitOfWork(prisma),
   ) {}
 
+  async findVillageIdBySlug(slug: string): Promise<string | null> {
+    const village = await this.prisma.village.findFirst({
+      where: { slug, deletedAt: null },
+      select: { id: true },
+    });
+    return village?.id.toString() ?? null;
+  }
+
   async findById(kind: SubmissionKind, id: string): Promise<SubmissionRecord | null> {
     return this.findRecord(this.prisma, kind, id);
   }
@@ -265,6 +273,20 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     const year = Number(data.referenceDate.slice(0, 4));
     const start = new Date(Date.UTC(year, 0, 1));
     const end = new Date(Date.UTC(year + 1, 0, 1));
+    const existingFromSource = await tx.populationRecord.findFirst({
+      where: {
+        villageId: BigInt(data.villageId),
+        referenceDate: { gte: start, lt: end },
+        sourceId: BigInt(data.sourceId),
+        status: { in: ['proposed', 'verified', 'disputed'] },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (existingFromSource) {
+      throw new ConflictError('Population source already recorded for this village and year');
+    }
+
     return tx.populationRecord.findMany({
       where: {
         villageId: BigInt(data.villageId),

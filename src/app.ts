@@ -15,6 +15,7 @@ export function createApp() {
   app.use(helmet());
   app.use(cors({ origin: container.config.corsOrigins }));
   app.use(requestIdMiddleware);
+  app.use(container.generalRateLimiter);
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (_req, res) => res.status(200).json({ status: 'Alive' }));
@@ -27,9 +28,14 @@ export function createApp() {
     }
   });
 
+  app.use('/api/v1/auth', container.authRouter);
+  app.use('/api/v1/users', container.userRoleRouter);
+  app.use('/api/v1', container.submissionsRouter);
   app.use('/api/v1/governorates', createGovernorateRouter(container.governorateController));
   app.use('/api/v1/villages', createVillageRouter(container.villageController, container.villageNamesController));
   app.use('/api/v1/sources', createSourcesRouter(container.sourcesController));
+  app.use('/api/v1/sources', container.sourceCreationRouter);
+  app.use('/api/v1', container.verificationRouter);
 
   // Error handling middleware should be the last middleware added
   app.use(notFoundHandler);

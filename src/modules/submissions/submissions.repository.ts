@@ -93,6 +93,7 @@ export interface ReviewSubmissionCommand {
 }
 
 export interface SubmissionRepository {
+  findVillageIdBySlug(slug: string): Promise<string | null>;
   create(
     draft: SubmissionDraft,
     actorId: string,

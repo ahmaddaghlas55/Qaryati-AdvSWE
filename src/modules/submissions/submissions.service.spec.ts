@@ -12,6 +12,7 @@ import { SubmissionsService } from './submissions.service';
 
 const contributor = { userId: '1', role: 'contributor' as const };
 const verifier = { userId: '2', role: 'verifier' as const };
+const admin = { userId: '3', role: 'admin' as const };
 const fixedClock = new FixedClock(new Date('2026-11-28T10:00:00.000Z'));
 
 class MemorySubmissionsRepository implements SubmissionRepository {
@@ -27,6 +28,20 @@ class MemorySubmissionsRepository implements SubmissionRepository {
   ): Promise<SubmissionRecord> {
     const snapshot = this.records.map(copyRecord);
     try {
+      if (
+        draft.kind === 'population'
+        && this.records.some((record) =>
+          record.kind === 'population'
+          && record.deletedAt === null
+          && ['proposed', 'verified', 'disputed'].includes(record.status)
+          && record.data.villageId === draft.data.villageId
+          && typeof record.data.referenceDate === 'string'
+          && record.data.referenceDate.slice(0, 4) === draft.data.referenceDate.slice(0, 4)
+          && record.sourceId === draft.data.sourceId)
+      ) {
+        throw new ConflictError('Population source already recorded for this village and year');
+      }
+
       const conflicts = draft.kind === 'population'
         ? this.records.filter((record) =>
           record.kind === 'population'
@@ -57,6 +72,14 @@ class MemorySubmissionsRepository implements SubmissionRepository {
   async findById(kind: SubmissionKind, id: string): Promise<SubmissionRecord | null> {
     const record = this.records.find((entry) => entry.kind === kind && entry.id === id);
     return record ? copyRecord(record) : null;
+  }
+
+  async findVillageIdBySlug(slug: string): Promise<string | null> {
+    const record = this.records.find((entry) =>
+      entry.kind === 'village'
+      && entry.data.slug === slug
+      && entry.deletedAt === null);
+    return record?.id ?? null;
   }
 
   async updatePending(
@@ -201,17 +224,27 @@ describe('SubmissionsService', () => {
     service = new SubmissionsService(repository, undefined, fixedClock);
   });
 
-  it('rejects negative values and future population years', async () => {
+  it('rejects non-positive values and future population dates', async () => {
     await expectAsync(
       service.proposePopulation(populationInput({ value: -1 }), contributor, 'req-1'),
     ).toBeRejectedWithError(ValidationError);
     await expectAsync(
+      service.proposePopulation(populationInput({ value: 0 }), contributor, 'req-zero'),
+    ).toBeRejectedWithError(ValidationError);
+    await expectAsync(
       service.proposePopulation(
-        populationInput({ referenceDate: '2027-01-01' }),
+        populationInput({ referenceDate: '2026-11-29' }),
         contributor,
         'req-2',
       ),
-    ).toBeRejectedWithError('Population reference year cannot be in the future');
+    ).toBeRejectedWithError('Population reference date cannot be in the future');
+    await expectAsync(
+      service.proposePopulation(
+        populationInput({ referenceDate: '2027-01-01' }),
+        contributor,
+        'req-future-year',
+      ),
+    ).toBeRejectedWithError('Population reference date cannot be in the future');
     expect(repository.records).toHaveSize(0);
   });
 
@@ -232,6 +265,51 @@ describe('SubmissionsService', () => {
     expect(second.isConflict).toBeTrue();
     expect(repository.records.every((record) => record.isConflict)).toBeTrue();
     expect(repository.audit.map((entry) => entry.action)).toContain('submission.conflict-flagged');
+  });
+
+  it('rejects a second record for the same village and year from the same source', async () => {
+    await service.proposePopulation(populationInput(), contributor, 'req-first');
+
+    await expectAsync(
+      service.proposePopulation(
+        populationInput({ referenceDate: '1990-06-01', value: 120 }),
+        contributor,
+        'req-same-source',
+      ),
+    ).toBeRejectedWithError('Population source already recorded for this village and year');
+    expect(repository.records).toHaveSize(1);
+  });
+
+  it('resolves population proposals through the village slug', async () => {
+    const village = await service.proposeVillage({
+      slug: 'beita',
+      governorateId: '1',
+    }, contributor, 'req-village');
+    const population = await service.proposePopulationForSlug('beita', {
+      value: 100,
+      referenceDate: '1990-01-01',
+      datePrecision: 'year',
+      sourceId: '20',
+    }, contributor, 'req-population');
+
+    expect(population.status).toBe('proposed');
+    expect(population.data.villageId).toBe(village.id);
+  });
+
+  it('resolves historical event proposals through the village slug', async () => {
+    const village = await service.proposeVillage({
+      slug: 'beita',
+      governorateId: '1',
+    }, contributor, 'req-village');
+    const event = await service.proposeHistoricalEventForSlug('beita', {
+      title: 'Historical event',
+      eventDate: '1948-01-01',
+      sourceId: '20',
+    }, contributor, 'req-event');
+
+    expect(event.status).toBe('proposed');
+    expect(event.data.villageId).toBe(village.id);
+    expect(event.data.datePrecision).toBe('year');
   });
 
   it('persists new villages, historical names, and sourced events as proposed', async () => {
@@ -258,6 +336,34 @@ describe('SubmissionsService', () => {
       'proposed',
     ]);
     expect(event.sourceId).toBe('20');
+  });
+
+  it('resolves a historical name proposal through its village slug', async () => {
+    const village = await service.proposeVillage({
+      slug: 'beita',
+      governorateId: '1',
+    }, contributor, 'req-village');
+    const name = await service.proposeVillageNameForSlug('beita', {
+      value: 'Bayta',
+      language: 'en',
+      type: 'historical',
+      validFrom: '1500',
+      validTo: '1917',
+    }, contributor, 'req-name');
+
+    expect(name.status).toBe('proposed');
+    expect(name.data.villageId).toBe(village.id);
+    expect(name.data.isCurrent).toBeFalse();
+  });
+
+  it('rejects name proposals for unknown village slugs', async () => {
+    await expectAsync(
+      service.proposeVillageNameForSlug('missing-village', {
+        value: 'Old name',
+        language: 'en',
+        type: 'historical',
+      }, contributor, 'req-name'),
+    ).toBeRejectedWithError('Village not found');
   });
 
   it('requires a different verifier and a reason to reject, retaining rejected submissions', async () => {
@@ -338,6 +444,26 @@ describe('SubmissionsService', () => {
     expect(restored.deletedAt).toBeNull();
     expect(repository.audit.map((entry) => entry.action)).toContain('submission.removed');
     expect(repository.audit.map((entry) => entry.action)).toContain('submission.restored');
+
+    const adminProposal = await service.proposeVillage({
+      slug: 'another-village',
+      governorateId: '1',
+    }, contributor, 'req-admin-create');
+    const adminRemoved = await service.remove(
+      'village',
+      adminProposal.id,
+      admin,
+      'req-admin-remove',
+    );
+    const adminRestored = await service.restore(
+      'village',
+      adminProposal.id,
+      admin,
+      'req-admin-restore',
+    );
+
+    expect(adminRemoved.deletedAt).not.toBeNull();
+    expect(adminRestored.deletedAt).toBeNull();
   });
 
   it('edits only the creator’s active proposed row', async () => {

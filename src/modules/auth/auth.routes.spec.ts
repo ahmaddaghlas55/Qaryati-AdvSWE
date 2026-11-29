@@ -12,6 +12,54 @@ import { createAuthRouter } from './auth.routes';
 import { AuthService } from './auth.service';
 
 describe('standalone auth router', () => {
+  it('rejects a wrong password and rate-limits the eleventh login attempt', async () => {
+    const crypto = createAuthCrypto('rate-limit-test-secret-with-enough-length');
+    const user: AuthUser = {
+      id: '19',
+      email: 'rate-limited@example.com',
+      passwordHash: await crypto.hashPassword('correct-password'),
+      role: 'contributor',
+      isActive: true,
+    };
+    const repository: AuthRepository = {
+      findUserByEmail: async (email) => email === user.email ? user : null,
+      findUserById: async () => user,
+      createInitialAdmin: async () => false,
+      updateUserRole: async () => ({ status: 'not_found' }),
+      createRefreshToken: async () => undefined,
+      rotateRefreshToken: async (): Promise<RefreshRotationResult> => ({ status: 'invalid' }),
+      revokeRefreshToken: async () => undefined,
+    };
+    const service = new AuthService(repository, crypto, new FixedClock(new Date()));
+    const app = express();
+    app.use(express.json());
+    app.use('/api/v1/auth', createAuthRouter(new AuthController(service), {
+      authenticate: authenticate(service),
+      authenticationRateLimit: createRateLimiters({
+        windowMs: 60_000,
+        generalLimit: 100,
+        authenticationLimit: 10,
+      }).authentication,
+    }));
+    const errors: ErrorRequestHandler = (error, _req, res, _next) => {
+      res.status(error instanceof AppError ? error.statusCode : 500).json({
+        error: error instanceof AppError ? error.code : 'INTERNAL_ERROR',
+      });
+    };
+    app.use(errors);
+
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      const response = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: user.email, password: 'wrong-password' });
+      statuses.push(response.status);
+    }
+
+    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
+    expect(statuses[10]).toBe(429);
+  });
+
   it('supports login, refresh rotation/reuse, current user, and logout', async () => {
     const now = new Date('2026-11-27T12:00:00.000Z');
     const crypto = createAuthCrypto('standalone-test-secret-that-is-long-enough');
