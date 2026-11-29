@@ -7,6 +7,10 @@ import { errorHandler } from './shared/http/error-handler';
 import { notFoundHandler } from './shared/http/not-found-handler';
 import { requestIdMiddleware } from './shared/http/request-id.middleware';
 import { createGovernorateRouter } from './modules/governorates/governorates.routes';
+import { createEconomyRouter } from './modules/economy/economy.routes';
+import { createHeritageRouter } from './modules/heritage/heritage.routes';
+import { createHistoryRouter } from './modules/history/history.routes';
+import { createPopulationRouter } from './modules/population/population.routes';
 import { createVillageRouter } from './modules/villages/villages.routes';
 import { createSourcesRouter } from './modules/sources/sources.routes';
 
@@ -33,9 +37,14 @@ export function createApp() {
   app.use('/api/v1', container.submissionsRouter);
   app.use('/api/v1/governorates', createGovernorateRouter(container.governorateController));
   app.use('/api/v1/villages', createVillageRouter(container.villageController, container.villageNamesController));
+  app.use('/api/v1/villages', createPopulationRouter(container.populationController));
+  app.use('/api/v1/villages', createHistoryRouter(container.historyController));
+  app.use('/api/v1/villages', createHeritageRouter(container.heritageController));
+  app.use('/api/v1/villages', createEconomyRouter(container.economyController));
   app.use('/api/v1/sources', createSourcesRouter(container.sourcesController));
   app.use('/api/v1/sources', container.sourceCreationRouter);
   app.use('/api/v1', container.verificationRouter);
+  app.use('/api/v1/audit-log', container.auditRouter);
 
   // Error handling middleware should be the last middleware added
   app.use(notFoundHandler);
