@@ -1,6 +1,7 @@
 import { NotFoundError } from '../../shared/errors/app-error';
 import type { PopulationRepository } from './population.repository';
 import type { PopulationListQuery } from './population.schemas';
+import type { PopulationReportQuery } from './population.schemas';
 
 export class PopulationService {
   constructor(private readonly repository: PopulationRepository) {}
@@ -24,5 +25,15 @@ export class PopulationService {
         totalPages: Math.ceil(result.totalItems / query.pageSize),
       },
     };
+  }
+
+  async reportForVillage(slug: string, query: PopulationReportQuery) {
+    const villageId = await this.repository.findVerifiedVillageIdBySlug(slug);
+    if (!villageId) throw new NotFoundError('Village not found');
+    return this.repository.findReport({
+      villageId,
+      from: query.from,
+      to: query.to,
+    });
   }
 }

@@ -244,6 +244,61 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/villages/{slug}/population:
+    get:
+      operationId: listVillagePopulation
+      summary: List verified population records for a public village
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paginated verified population records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PopulationRecord'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/villages/{slug}/population/report:
+    get:
+      operationId: getVillagePopulationReport
+      summary: Summarize population records between two dates
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Population report with absolute and percent change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PopulationReport'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/sources:
     get:
       operationId: listSources
@@ -522,6 +577,56 @@ components:
           nullable: true
         meaningOrOrigin:
           type: string
+          nullable: true
+    PopulationRecord:
+      type: object
+      required: [id, value, referenceDate, datePrecision, isConflict, sourceId]
+      properties:
+        id:
+          type: integer
+        value:
+          type: integer
+          minimum: 0
+        referenceDate:
+          type: string
+          format: date
+        datePrecision:
+          type: string
+        isConflict:
+          type: boolean
+        sourceId:
+          type: integer
+    PopulationReport:
+      type: object
+      required: [data, from, to, absoluteChange, percentChange]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [referenceDate, value, isConflict, sourceId]
+            properties:
+              referenceDate:
+                type: string
+                format: date
+              value:
+                type: integer
+                minimum: 0
+              isConflict:
+                type: boolean
+              sourceId:
+                type: integer
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        absoluteChange:
+          type: integer
+          nullable: true
+        percentChange:
+          type: number
           nullable: true
     PaginationMeta:
       type: object

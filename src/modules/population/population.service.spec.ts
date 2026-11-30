@@ -6,6 +6,7 @@ import type {
   FindPopulationPageArgs,
   PopulationRecordSummary,
   PopulationRepository,
+  PopulationReport,
 } from './population.repository';
 import { PopulationController } from './population.controller';
 import { createPopulationRouter } from './population.routes';
@@ -28,6 +29,13 @@ function createHarness(villageId: string | null = '7') {
       receivedArgs = args;
       return { items: [record], totalItems: 25 };
     },
+    findReport: async (): Promise<PopulationReport> => ({
+      data: [],
+      from: '2000-01-01',
+      to: '2020-01-01',
+      absoluteChange: null,
+      percentChange: null,
+    }),
   };
   const app = express();
   app.use('/api/v1/villages', createPopulationRouter(
@@ -63,6 +71,13 @@ describe('population route', () => {
     const repository: PopulationRepository = {
       findVerifiedVillageIdBySlug: async () => '7',
       findPage: async () => ({ items: [], totalItems: 0 }),
+      findReport: async (): Promise<PopulationReport> => ({
+        data: [],
+        from: '2000-01-01',
+        to: '2020-01-01',
+        absoluteChange: null,
+        percentChange: null,
+      }),
     };
     const app = express();
     app.use('/api/v1/villages', createPopulationRouter(
@@ -90,5 +105,29 @@ describe('population route', () => {
       .get('/api/v1/villages/beita/population?pageSize=101');
 
     expect(response.status).toBe(400);
+  });
+
+  it('returns a population report for a valid date range', async () => {
+    const repository: PopulationRepository = {
+      findVerifiedVillageIdBySlug: async () => '7',
+      findPage: async () => ({ items: [], totalItems: 0 }),
+      findReport: async (args) => ({
+        data: [{ referenceDate: args.from, value: 100, isConflict: false, sourceId: '4' }],
+        from: args.from,
+        to: args.to,
+        absoluteChange: 0,
+        percentChange: 0,
+      }),
+    };
+    const app = express();
+    app.use('/api/v1/villages', createPopulationRouter(
+      new PopulationController(new PopulationService(repository)),
+    ));
+
+    const response = await request(app)
+      .get('/api/v1/villages/beita/population/report?from=2000-01-01&to=2020-01-01');
+
+    expect(response.status).toBe(200);
+    expect(response.body.absoluteChange).toBe(0);
   });
 });
