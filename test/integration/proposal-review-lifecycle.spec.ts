@@ -7,6 +7,9 @@ import { assertTestDatabase, configureTestEnvironment } from './database';
 import { seedPublicApiFixtures } from './fixtures';
 
 describe('proposal review and audit HTTP lifecycle', () => {
+  const suffix = randomUUID();
+  const createdUserIds: bigint[] = [];
+  const createdVillageIds: bigint[] = [];
   let prisma: PrismaClient;
   let disconnect: () => Promise<void>;
   let api: ReturnType<typeof request>;
@@ -26,8 +29,38 @@ describe('proposal review and audit HTTP lifecycle', () => {
   }, 30_000);
 
   afterAll(async () => {
+  try {
+    if (createdUserIds.length > 0) {
+      await prisma.$transaction(async (tx) => {
+        await tx.auditLog.deleteMany({
+          where: {
+            actorId: { in: createdUserIds },
+          },
+        });
+
+        await tx.refreshToken.deleteMany({
+          where: {
+            userId: { in: createdUserIds },
+          },
+        });
+
+        await tx.village.deleteMany({
+          where: {
+            id: { in: createdVillageIds },
+          },
+        });
+
+        await tx.appUser.deleteMany({
+          where: {
+            id: { in: createdUserIds },
+          },
+        });
+      });
+    }
+  } finally {
     await disconnect();
-  });
+  }
+});
 
   it('submits, independently reviews, audits, removes, and restores a village', async () => {
     const suffix = randomUUID();
