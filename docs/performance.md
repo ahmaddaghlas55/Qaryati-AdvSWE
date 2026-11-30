@@ -1,8 +1,114 @@
-# Public village read performance
+# Performance testing
+
+## Fresh baseline: 2026-11-30
+
+These are newly measured baselines on commit `7fa246c` (the runtime/test
+implementation at the start of this resumed session), using the isolated
+`qaryati_test` PostgreSQL database and synthetic fixtures. They are **not** a
+before/after optimization comparison. No production query/cache/index change
+was made: the observed read p95 and representative SQL execution were below
+the agreed 500 ms HTTP target, and the village repository/schema is Ahmad's
+owned shared surface. Coordinate a targeted optimization with him before
+changing it.
+
+### Environment and data
+
+- Windows 10 Pro build 19045; Intel Core i5-12500H, 16 logical processors,
+  16,474,168 KiB visible memory.
+- API process: Node.js `v24.13.1` on the host. Docker Desktop Engine `29.9.2`,
+  Compose `v5.6.1`; PostgreSQL 17 Alpine in a tmpfs-backed test container;
+  k6 `1.0.0` in its pinned Docker image.
+- Database: the guarded `qaryati_test` database at `127.0.0.1:55434`;
+  migrations applied; 1,000 verified public fixture villages, 1,010 fixture
+  names, three governorates, and three sources before the write run.
+- Both scenarios: 50 constant VUs for five minutes, p95 under 500 ms and
+  failure rate under 1%. The general rate limit was overridden to `100000`
+  only in the benchmark server process; authentication remained at 10/minute.
+  Geocoding was pointed at loopback and neither workload calls Nominatim.
+- Read workload: listing, detail, and governorate-filtered listing with the
+  same request distribution in `test/load/villages.k6.js`.
+- Write workload: authenticated `POST /api/v1/villages` proposals with unique
+  per-VU/per-iteration slugs in `test/load/submissions.k6.js`. Login is done
+  once during k6 setup; the access token is not logged or tagged. The test DB
+  is disposable and was recreated before fixture seeding.
+
+### Commands
+
+After starting the isolated integration service, deploying migrations, and
+setting `TEST_DATABASE_URL` only to its documented test address:
+
+```powershell
+npm run build
+$env:TEST_DATABASE_URL='postgresql://qaryati_test:qaryati_test_only@127.0.0.1:55434/qaryati_test'
+node -r ts-node/register test/load/server.ts
+```
+
+In a second shell, the measured read command was:
+
+```powershell
+docker run --rm --mount "type=bind,source=$((Resolve-Path test/load).Path),target=/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/read-20261130.json --summary-trend-stats 'avg,p(95),p(99),max' -e BASE_URL=http://host.docker.internal:53000 /scripts/villages.k6.js
+```
+
+The authenticated write command used the same options and server with
+`/scripts/submissions.k6.js` and exported to
+`/scripts/results/write-20261130.json`. The write run created 93,306 proposed
+rows; recreate only the tmpfs-backed integration service before another
+measurement to restore the initial fixture state. Do not use the development
+Compose project, `down -v`, or `prisma migrate reset`.
+
+### Results
+
+The k6 terminal summaries completed with exit code `0`; all configured p95 and
+failure-rate thresholds passed. The JSON exports are retained at
+[read-20261130.json](../test/load/results/read-20261130.json) and
+[write-20261130.json](../test/load/results/write-20261130.json). The write
+export's `setup_data` token field was removed after the run; raw credentials
+are not retained. k6's exported `thresholds` booleans say `false` despite the
+CLI's green threshold output and `value: 0` error rate, so use the completed
+CLI summary below as pass/fail evidence and the JSON for timing distributions.
+
+| Workload | Requests | Throughput | Mean latency | P95 latency | P99 latency | HTTP failures | Checks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Public reads | 43,114 | 143.27 req/s | 14.52 ms | 29.42 ms | 94.64 ms | 0 / 43,114 (0.00%) | 43,113 / 43,113 passed |
+| Authenticated proposals | 93,307 | 310.64 req/s | 160.34 ms | 219.01 ms | 299.08 ms | 0 / 93,307 (0.00%) | 93,306 / 93,306 returned 201 |
+
+The read route p95s were 20.36 ms (detail), 30.33 ms (governorate filter),
+and 32.56 ms (list). The write maximum was 531.53 ms; its p95 remained below
+the 500 ms objective. Business-rule failures were zero; unexpected HTTP
+failures were zero.
+
+### Bottleneck evidence and disposition
+
+After both workload runs, a read-only `EXPLAIN (ANALYZE, BUFFERS)` for the
+unfiltered list at `OFFSET 980 LIMIT 20` completed in 3.215 ms with
+shared-buffer hits. The database then contained 1,000 verified public fixture
+villages and 93,308 proposed rows from the write run; the query filtered to
+verified, non-deleted rows. It used the `villages_status_idx` index, scanned
+roughly 1,010 candidate name rows, aggregated and sorted 1,000 public villages,
+then returned 20. The measured HTTP list p95 was 32.56 ms. This establishes
+aggregation/sort work but does not show it dominates request latency or is a
+material bottleneck at this dataset size. No optimization or after run is
+claimed.
+
+| Comparison | Baseline | Optimized | Change |
+| --- | ---: | ---: | ---: |
+| Read mean / p95 / throughput / failures | 14.52 ms / 29.42 ms / 143.27 req/s / 0.00% | Not measured | Not available |
+| Write mean / p95 / throughput / failures | 160.34 ms / 219.01 ms / 310.64 req/s / 0.00% | Not measured | Not available |
+
+An optimization requires coordination with Ahmad because the candidate list
+query is in his owned village repository. This delivery reports the baseline
+and plan evidence but does not satisfy the required evidence-based before/after
+optimization comparison.
+
+## Historical baseline: 2026-11-29
+
+The repository previously recorded two read-only runs on identical service
+code. Their raw k6 exports and exact source commit were not preserved, so these
+summaries are historical context only, not a graded optimization comparison.
 
 The benchmark uses 50 constant virtual users for five minutes. Each iteration sends a paginated village listing, a village detail request and a governorate-filtered list ordered by `updatedAt DESC`, followed by a one-second pause. It rotates over 50 list pages, 1,000 fixture village slugs and five pages in each of two governorates. The thresholds apply both overall and per route, with p95 below 500 ms and HTTP failure rate below 1%.
 
-## Reproduce the run
+## Historical reproduction details
 
 Follow the [integration setup](../README.md#tests) through migration deployment and keep the test PostgreSQL service running. Build and start the local benchmark API in that shell.
 
@@ -11,7 +117,7 @@ npm run build
 node -r ts-node/register test/load/server.ts
 ```
 
-The server seeds the shared public API fixtures, then runs the built application on port `53000`. The dataset contains 1,000 public villages, six hidden or soft-deleted villages, three governorates, three sources, and 1,010 village names. The benchmark sets the geocoding base URL to loopback and requests only the mounted village read routes.
+The server seeds the shared public API fixtures, adds one test-only contributor, raises the general rate limit to `100000` **for this isolated benchmark process only**, then runs the built application on port `53000`. Production rate limits are unchanged. The dataset contains 1,000 public villages, six hidden or soft-deleted villages, three governorates, three sources, and 1,010 village names. The benchmark sets the geocoding base URL to loopback and makes no external requests.
 
 After `GET http://127.0.0.1:53000/ready` returns `200`, run k6 in a second shell from the repository root.
 
@@ -19,11 +125,35 @@ After `GET http://127.0.0.1:53000/ready` returns `200`, run k6 in a second shell
 k6 run --summary-trend-stats 'avg,p(95),p(99),max' test/load/villages.k6.js
 ```
 
+The authenticated write workload creates unique proposed villages through
+`POST /api/v1/villages`; login is performed once in k6 setup and access tokens
+are neither printed nor included in request tags. Run it only against the
+isolated `qaryati_test` database:
+
+```sh
+k6 run --summary-trend-stats 'avg,p(95),p(99),max' test/load/submissions.k6.js
+```
+
 With Docker Desktop, use the pinned k6 image and its host address.
 
 ```sh
 docker run --rm --mount "type=bind,source=$(pwd)/test/load,target=/scripts,readonly" grafana/k6:1.0.0 run --summary-trend-stats 'avg,p(95),p(99),max' -e BASE_URL=http://host.docker.internal:53000 /scripts/villages.k6.js
 ```
+
+For writes, use the same command with `/scripts/submissions.k6.js` as the final
+argument. The write workload changes database state, so recreate only the
+dedicated tmpfs-backed integration service before each baseline/optimized
+measurement. Do not reuse the development Compose project or its named volume:
+
+```sh
+docker compose -p qaryati-load -f test/integration/compose.yml down
+docker compose -p qaryati-load -f test/integration/compose.yml up -d --wait
+```
+
+Then deploy migrations to `TEST_DATABASE_URL` and repeat the seed, server, and
+k6 commands above. Recreate that isolated service again before the next run to
+restore the same fixture dataset and initial state. Never run `down -v` or
+`prisma migrate reset`.
 
 In PowerShell, replace `$(pwd)/test/load` with `$((Resolve-Path test/load).Path)` in the mount argument. Restart the benchmark API for each run and retain the same fixture database for a repeat. There is no separate warm-up period. k6 checks one known detail fixture during setup, which contributes one request to the overall metrics. Every timeout, connection failure or response other than HTTP 200 counts as a failure. Redirects are disabled. Stop the API after measuring, then stop the test Compose service using the command in the README.
 
@@ -50,4 +180,4 @@ Eight `docker stats --no-stream` samples showed PostgreSQL at 27.77–34.50% CPU
 
 Read-only `EXPLAIN (ANALYZE, BUFFERS)` after the runs measured 0.394 ms for the unfiltered count and 2.674 ms for the unfiltered page query with `OFFSET 980 LIMIT 20`. The page query scanned the village and name tables, grouped and sorted 1,000 candidate rows, then returned 20. A representative south-governorate query at `OFFSET 80 LIMIT 20` took 2.268 ms. These are individual database samples with shared buffer hits. The unfiltered list also had the highest HTTP p95 in both runs.
 
-The repeat measured run-to-run variation on the same service code. The list's join, aggregation and sort before pagination are the follow-up for the public API owner if a larger dataset shows meaningful list latency. Any proposed change should be benchmarked against the same dataset and workload before drawing a before-and-after conclusion.
+The historical repeat measured run-to-run variation on the same service code. Its list aggregation was a candidate follow-up, not a proven bottleneck. The fresh 2026-11-30 baseline and query plan above supersede the outdated statement that no fresh workload was measured, but still do not provide an optimization comparison.

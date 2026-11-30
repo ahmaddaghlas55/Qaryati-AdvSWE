@@ -1,33 +1,46 @@
 # ADR-0009: Roles and verification workflow
 
-- **Status:** Deferred
+- **Status:** Accepted
 - **Date:** 2026-11-27
-- **Deciders:** None recorded
+- **Deciders:** Qaryati team
 - **Related decisions:** #11, #12, #13, #14
 
 ## Context
 
-The product needs to define who may create, edit, verify, and remove sourced information, and what happens to records during review. `TeamDecisions.md` marks roles, permissions, verification flow, and removal rules as open. The course guide describes a proposed contributor/reviewer/admin workflow, but the team decision record does not confirm it.
+The API needs a clear separation between public reads, community submissions,
+independent review, and administration. Unreviewed facts must not appear in
+public reads, and review/removal must leave an audit trail.
 
 ## Decision
 
-No role names, permission matrix, verification transitions, or removal/restore policy are finalized in `TeamDecisions.md`. The role matrix is a product decision, not a Git merge rule.
+- Support anonymous access and persisted contributor, verifier, and admin roles.
+- Authenticated users may submit; only verifiers/admins may review, remove, or restore.
+- Reviewers cannot review their own submissions; only verified facts are public.
+- Sources are created after validation and do not verify claims that cite them.
+- Record business mutations and audit rows in the same transaction.
 
 ## Alternatives considered
 
-The team decision table gives example role names but records no selected role model or rejected alternative.
+An admin-only removal policy was considered but rejected in favor of allowing
+both verifier and admin roles to remove and restore records. Public is not a
+persisted role.
 
 ## Consequences
 
-Authorization behavior cannot be safely derived from examples or repository merge permissions. Until the product matrix is agreed, modules must not infer who may perform a domain action.
+Domain services enforce authorization independently of route middleware.
+Proposals preserve history rather than overwriting verified facts. Route-level
+role checks provide early rejection, while the service layer remains the
+authoritative policy boundary.
 
 ## Implementation status
 
-Known gap: `src/modules/auth/` is a placeholder and no role-authorization middleware or verification workflow was found. The `AppUser` schema has a role field, but that alone does not establish a permission policy.
+Authentication, submissions, verification, and removal/restore routes are
+mounted. Unit tests cover authorization and self-review rules; database-backed
+review/audit tests exist. The authenticated HTTP lifecycle integration spec
+passed against the isolated PostgreSQL service. Population and historical-event
+modules exist; public read coverage remains documented separately.
 
 ## Open questions
 
-- Authorization and merge policy are different things. Do not mix them. Record the role matrix as a product decision, not as the Git merge rule.
-- Which roles and permissions apply to creating, editing, verifying, and removing each data type?
-- What status transitions and review steps define the verification workflow?
-- Who may soft-delete or restore records?
+- Confirm whether admin bootstrap should be mandatory for every deployment profile.
+- Verify authorization and transaction behavior for each resource in PostgreSQL tests.

@@ -73,3 +73,29 @@ export default function ({ accessToken }) {
     'proposal returns HTTP 201': (result) => result.status === 201,
   });
 }
+
+export function handleSummary(data) {
+  const duration = data.metrics.http_req_duration;
+  const requests = data.metrics.http_reqs;
+  const errors = data.metrics.http_req_failed;
+  const summary = {
+    scenario: 'authenticated_village_proposals',
+    virtualUsers: 50,
+    duration: '5m',
+    requests: requests.values.count,
+    throughputPerSecond: requests.values.rate,
+    averageLatencyMs: duration.values.avg,
+    p95LatencyMs: duration.values['p(95)'],
+    p99LatencyMs: duration.values['p(99)'],
+    maxLatencyMs: duration.values.max,
+    errorRate: errors.values.rate,
+    thresholdsPassed:
+      duration.values['p(95)'] < 500 && errors.values.rate < 0.01,
+    checks: data.root_group.checks,
+  };
+
+  return {
+    '/scripts/results/write-merged-main.json': `${JSON.stringify(summary, null, 2)}\n`,
+    stdout: `${JSON.stringify(summary)}\n`,
+  };
+}
