@@ -120,6 +120,14 @@ paths:
             type: string
             pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
             maxLength: 100
+        - name: search
+          in: query
+          required: false
+          description: Search verified village names, alternative names, slugs, and municipalities
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
         - $ref: '#/components/parameters/Sort'
         - $ref: '#/components/parameters/Order'
       responses:
@@ -149,6 +157,47 @@ paths:
                     $ref: '#/components/schemas/VillageDetail'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/villages/{slug}/geocode:
+    post:
+      operationId: suggestVillageGeocoding
+      summary: Suggest external coordinates for a public village without overwriting stored coordinates
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                countryCode:
+                  type: string
+                  enum: [PS]
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                  default: 5
+      responses:
+        '200':
+          description: Geocoding suggestions; an empty array is returned on provider fallback
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GeocodingResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
   /api/v1/villages/{slug}/names:
@@ -251,6 +300,11 @@ paths:
           $ref: '#/components/responses/NotFound'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   parameters:
     Slug:
       name: slug
@@ -294,6 +348,12 @@ components:
         enum: [asc, desc]
         default: asc
   responses:
+    Unauthorized:
+      description: Authentication required or token invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     ValidationError:
       description: Invalid request
       content:
@@ -384,6 +444,52 @@ components:
             areaKm2:
               type: number
               nullable: true
+            locations:
+              type: array
+              items:
+                type: object
+                required: [latitude, longitude, description, origin]
+                properties:
+                  latitude:
+                    type: number
+                  longitude:
+                    type: number
+                  description:
+                    type: string
+                    nullable: true
+                  origin:
+                    type: string
+            geographicRelations:
+              type: array
+              items:
+                type: object
+                required: [placeNameAr, placeNameEn, placeType, relation, relatedVillageSlug]
+                properties:
+                  placeNameAr:
+                    type: string
+                  placeNameEn:
+                    type: string
+                  placeType:
+                    type: string
+                  relation:
+                    type: string
+                  relatedVillageSlug:
+                    type: string
+                    nullable: true
+    GeocodingResult:
+      type: object
+      required: [latitude, longitude, displayName]
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        displayName:
+          type: string
     VillageName:
       type: object
       required:

@@ -41,6 +41,7 @@ export function createApp() {
   app.use('/api/v1/villages', createHistoryRouter(container.historyController));
   app.use('/api/v1/villages', createHeritageRouter(container.heritageController));
   app.use('/api/v1/villages', createEconomyRouter(container.economyController));
+  app.use('/api/v1/villages', container.geocodingRouter);
   app.use('/api/v1/sources', createSourcesRouter(container.sourcesController));
   app.use('/api/v1/sources', container.sourceCreationRouter);
   app.use('/api/v1', container.verificationRouter);

@@ -13,6 +13,7 @@ export class VillageService {
     const result = await this.repository.findPage({
       status: PUBLIC_VILLAGE_STATUS,
       governorateSlug: query.governorate,
+      search: query.search,
       sort: query.sort,
       order: query.order,
       skip,
