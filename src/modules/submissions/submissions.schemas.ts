@@ -50,7 +50,7 @@ export const villageNameSubmissionSchema = villageNameSubmissionBodySchema.exten
 
 export const populationSubmissionSchema = z.object({
   villageId: positiveId,
-  value: z.number().int().min(1),
+  value: z.number().int().min(0),
   referenceDate: dateOnly,
   datePrecision,
   sourceId: positiveId,

@@ -52,6 +52,11 @@ import { prisma } from './shared/db/prisma';
 import { createRateLimiters } from './shared/security/security.middleware';
 import { SystemClock } from './shared/time/clock';
 import { UnitOfWork } from './shared/db/unit-of-work';
+import { NominatimGeocodingProvider } from './integrations/geocoding/nominatim-geocoding.provider';
+import type { GeocodingFallbackHandler } from './integrations/geocoding/nominatim-geocoding.provider';
+import { GeocodingController } from './modules/geocoding/geocoding.controller';
+import { GeocodingService } from './modules/geocoding/geocoding.service';
+import { createGeocodingRouter } from './modules/geocoding/geocoding.routes';
 export interface Container {
   config: Config;
   prisma: typeof prisma;
@@ -76,6 +81,7 @@ export interface Container {
   villageController: VillageController;
   villageNamesController: VillageNamesController;
   sourcesController: SourcesController;
+  geocodingRouter: Router;
 }
 
 export function createContainer(): Container {
@@ -142,6 +148,24 @@ export function createContainer(): Container {
   const villageNamesService = new VillageNamesService(villageNamesRepository);
   const villageNamesController = new VillageNamesController(villageNamesService);
 
+  const geocodingFallback: GeocodingFallbackHandler = {
+    onFallback(reason) {
+      // Keep provider failures graceful; callers receive an empty result.
+      void reason;
+    },
+  };
+  const geocodingProvider = new NominatimGeocodingProvider({
+    baseUrl: config.GEOCODING_BASE_URL,
+    userAgent: config.GEOCODING_USER_AGENT,
+    cache,
+    fallbackHandler: geocodingFallback,
+    timeoutMs: config.GEOCODING_TIMEOUT_MS,
+  });
+  const geocodingRouter = createGeocodingRouter(
+    new GeocodingController(new GeocodingService(villageService, geocodingProvider)),
+    authMiddleware,
+  );
+
   const sourcesRepository = new PrismaSourcesRepository(prisma);
   const sourcesService = new SourcesService(sourcesRepository);
   const sourcesController = new SourcesController(sourcesService);
@@ -174,6 +198,7 @@ export function createContainer(): Container {
     villageController,
     villageNamesController,
     sourcesController,
+    geocodingRouter,
   };
 }
 

@@ -20,6 +20,8 @@ const detail: VillageDetail = {
   overview: null,
   elevationM: null,
   areaKm2: null,
+  locations: [],
+  geographicRelations: [],
 };
 
 describe('VillageService', () => {
@@ -36,6 +38,7 @@ describe('VillageService', () => {
     const result = await new VillageService(repository).list({
       page: 2,
       pageSize: 10,
+      search: 'بيتا',
       sort: 'slug',
       order: 'asc',
     });
@@ -43,6 +46,7 @@ describe('VillageService', () => {
     expect(receivedQuery).toEqual({
       status: PUBLIC_VILLAGE_STATUS,
       governorateSlug: undefined,
+      search: 'بيتا',
       sort: 'slug',
       order: 'asc',
       skip: 10,
