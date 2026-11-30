@@ -19,7 +19,7 @@ const activeUser: AuthUser = {
 describe('AuthService', () => {
   const now = new Date('2026-11-27T12:00:00.000Z');
 
-  function createHarness(overrides: Partial<AuthRepository> = {}) {
+  function createHarness(overrides: Partial<AuthRepository> = {}, refreshTtl = '7d') {
     let rotationResult: RefreshRotationResult = { status: 'rotated', user: activeUser };
     let rotationArgs: { currentHash: string; replacement: RefreshTokenRotation } | undefined;
     let createdToken: { userId: string; tokenHash: string; expiresAt: Date } | undefined;
@@ -52,7 +52,7 @@ describe('AuthService', () => {
       createRefreshToken: () => 'new-random-refresh-token-12345678901234567890',
       hashRefreshToken: (token) => `digest:${token}`,
     };
-    const service = new AuthService(repository, crypto, new FixedClock(now));
+    const service = new AuthService(repository, crypto, new FixedClock(now), refreshTtl);
     return {
       service,
       setRotationResult(result: RefreshRotationResult) { rotationResult = result; },
@@ -101,6 +101,19 @@ describe('AuthService', () => {
     expect(harness.rotationArgs!.replacement.expiresAt.getTime() - now.getTime())
       .toBe(7 * 24 * 60 * 60 * 1000);
     expect(session.user.id).toBe('7');
+  });
+
+  it('uses the configured refresh-token lifetime for issue and rotation', async () => {
+    const harness = createHarness({
+      findUserByEmail: async () => ({ ...activeUser, passwordHash: 'hashed:secret' }),
+    }, '1h');
+
+    await harness.service.login('user@example.com', 'secret');
+    await harness.service.refresh('old-random-refresh-token-1234567890');
+
+    expect(harness.createdToken!.expiresAt.getTime() - now.getTime()).toBe(60 * 60 * 1000);
+    expect(harness.rotationArgs!.replacement.expiresAt.getTime() - now.getTime())
+      .toBe(60 * 60 * 1000);
   });
 
   it('rejects invalid and reused refresh tokens with a safe response', async () => {

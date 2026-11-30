@@ -90,8 +90,9 @@ export function createContainer(): Container {
   const authRepository = new PrismaAuthRepository(prisma);
   const authService = new AuthService(
     authRepository,
-    createAuthCrypto(config.JWT_SECRET),
+    createAuthCrypto(config.JWT_SECRET, config.JWT_ACCESS_TTL),
     new SystemClock(),
+    config.JWT_REFRESH_TTL,
   );
   const authController = new AuthController(authService);
   const authMiddleware = authenticate(authService);

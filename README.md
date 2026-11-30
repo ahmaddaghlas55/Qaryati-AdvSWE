@@ -12,14 +12,17 @@ Prerequisites: Node.js 22 and Docker with Compose.
 
 ```sh
 cp .env.example .env
-docker compose up --build
+docker compose up --build --wait
 ```
 
-The API is available at `http://localhost:3000`; migrations can be applied with `docker compose run --rm api npx prisma migrate deploy`.
+Compose starts PostgreSQL, applies pending Prisma migrations with a one-shot
+migration service, then starts the API. Existing named database volumes are
+preserved. The API is available at `http://localhost:3000`; check
+`http://localhost:3000/health` and `http://localhost:3000/ready`.
 
 Run locally with `npm install`, a PostgreSQL database, and `npm run dev`. Run tests with `npm test`; run integration tests with `npm run test:integration`.
 
-Compose publishes PostgreSQL on host port `5434` and uses `db:5432` inside the Compose network. Copy the placeholders from `.env.example` and supply local values. Run the migration command above before checking `/ready`. For a host Node.js process, set `DATABASE_URL` to your local database on `127.0.0.1:5434` and load the rest of the environment with `node --env-file=.env --watch -r ts-node/register src/server.ts`.
+Compose publishes PostgreSQL on host port `5434` and uses `db:5432` inside the Compose network. Replace the placeholder secrets in `.env` before use. To apply migrations explicitly without resetting data, run `docker compose run --rm migrate`. For a host Node.js process, set `DATABASE_URL` to your local database on `127.0.0.1:5434`, apply migrations with `npm run db:migrate`, and start with `node --env-file=.env --watch -r ts-node/register src/server.ts`.
 
 ## Architecture
 
@@ -36,9 +39,9 @@ Controllers validate and format HTTP requests and responses. Services apply doma
 
 ## API and current scope
 
-The running API exposes public reads for governorates, villages, village names and sources. See the [public API documentation](docs/api/current-public-api.md) and [OpenAPI specification](docs/api/openapi.yaml) for requests, pagination, sorting and the error envelope.
+The running API exposes public reads for governorates, villages, village names and sources, plus authentication, user-role management, submissions, verification, audit, and domain routes. See the [public API documentation](docs/api/current-public-api.md) and [OpenAPI specification](docs/api/openapi.yaml) for the documented public contract, pagination, sorting and error envelope. Authenticated write and review routes are implemented; verify each domain workflow against its tests before relying on it in deployment.
 
-The [authentication and security design](docs/auth-security.md) and [domain workflows](docs/domain-workflows.md) cover roles, tokens and moderation. Auth, writes, review, population and event routes await application integration. The [geocoding design](docs/adr/0008-geocoding-provider-and-resilience.md) describes the Nominatim adapter and fallback. Geocoding and LRU caching await integration with public reads.
+The [authentication and security documentation](docs/auth-security.md) and [domain workflows](docs/domain-workflows.md) describe roles, tokens and moderation. The [geocoding ADR](docs/adr/0008-geocoding-provider-and-resilience.md) describes the Nominatim adapter and fallback; geocoding is not currently invoked by public reads.
 
 ## Tests
 
@@ -71,11 +74,31 @@ npm run test:integration
 docker compose -p qaryati-package-d-test -f test/integration/compose.yml down
 ```
 
-The test service uses temporary PostgreSQL storage, so apply migrations again after restarting it. For k6 setup, commands and measured results, see [Performance testing](docs/performance.md).
+The test service uses temporary PostgreSQL storage, so apply migrations again after restarting it. The HTTP proposal/review lifecycle spec runs in this same isolated suite. CI currently provisions PostgreSQL and invokes the integration suite; it also runs lint, typecheck, unit tests, build, Docker image build, and `npm audit --audit-level=high`.
+
+For k6 setup, read and authenticated-write commands, historical measurements, and outstanding benchmark evidence, see [Performance testing](docs/performance.md). Performance runs use only the isolated test database and must not call Nominatim.
 
 ## Architecture decisions
 
 - [ADR-0002 — Monolithic Layered Architecture](docs/adr/0002-modular-monolith.md)
 - [ADR-0007 — Public Historical Name Visibility](docs/adr/0007-public-historical-name-visibility.md)
 - [ADR-0006 — In-Memory LRU Caching](docs/adr/0006-caching-strategy.md)
+- [ADR-0009 — Roles and Verification Workflow](docs/adr/0009-roles-and-verification-workflow.md)
+- [ADR-0010 — Authentication Tokens and Hashing](docs/adr/0010-authentication-tokens-and-hashing.md)
 - [ADR index](docs/adr/README.md)
+
+## Runtime and known limits
+
+The team decision register selects Node.js 22, matching Docker and CI. The
+older [rulebook](CONTRIBUTING.md) still specifies Node.js 20 and needs owner
+confirmation before that normative file is changed. Local checks in this
+workspace used Node.js 24.13.1, so a Node 22 runtime check remains outstanding.
+
+The current API has no public registration endpoint. The isolated PostgreSQL
+suite passed 58 specs, including the authenticated proposal/review lifecycle.
+Fresh five-minute read and authenticated-write baselines are recorded in
+[performance testing](docs/performance.md); no optimization comparison is
+claimed. The migration-gated Compose startup was smoke-tested with a separate
+project and ports, preserving the development volume. Node 22 remains the team
+decision, but local code checks used Node 24.13.1; the older rulebook's Node 20
+statement still needs Ahmad's confirmation before changing that normative file.

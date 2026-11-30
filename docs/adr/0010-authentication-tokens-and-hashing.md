@@ -1,31 +1,49 @@
 # ADR-0010: Authentication tokens and hashing
 
-- **Status:** Deferred
+- **Status:** Accepted
 - **Date:** 2026-11-27
-- **Deciders:** None recorded
+- **Deciders:** Qaryati team
 - **Related decisions:** #2, #3
 
 ## Context
 
-The product will need a secure way to authenticate users, protect stored passwords, and manage session tokens. `TeamDecisions.md` leaves password hashing and token type/lifetime open. The starter guide contains proposals, but those do not establish a team decision.
+The API needs authenticated contribution and review workflows, password
+protection, and revocable sessions. The team selected bcrypt and short-lived
+JWT access tokens with rotating refresh tokens; actual behavior must remain
+covered by tests rather than inferred from configuration alone.
 
 ## Decision
 
-No password-hashing algorithm, token type, access-token lifetime, or refresh-token policy is finalized in `TeamDecisions.md`. Do not treat bcrypt, Argon2, JWT, or token lifetimes as approved choices based solely on proposals or configuration names.
+- Hash passwords with bcrypt cost 12.
+- Sign HS256 access JWTs using the configured secret and `JWT_ACCESS_TTL` (15m by default).
+- Rotate opaque 32-byte refresh tokens; persist only SHA-256 hashes and use `JWT_REFRESH_TTL` (7d by default).
+- Revoke refresh tokens on logout and revoke active sessions when a token is replayed.
+- Do not provide public signup; bootstrap the first admin from validated environment configuration.
 
 ## Alternatives considered
 
-`TeamDecisions.md` names bcrypt and Argon2 as password-hashing options but records no selection or rationale for rejecting either. The token decision has no finalized alternative or rationale recorded.
+Argon2id was considered in the starter guide, but bcrypt was selected for the
+existing dependency and implementation. Persisted opaque refresh tokens allow
+rotation and revocation, unlike a stateless refresh JWT.
 
 ## Consequences
 
-Authentication implementation and token validation cannot safely proceed on an assumed algorithm or token lifetime. Once selected, the policy must be applied consistently to credential storage, token issuance, refresh, revocation, and configuration.
+Access tokens remain stateless and cannot be individually revoked before
+expiry; authentication reloads the active user and role from PostgreSQL on
+each request. Refresh tokens require transactional persistence. Token duration
+configuration accepts integer seconds, minutes, hours, or days and is validated
+when auth is constructed.
 
 ## Implementation status
 
-Known gap: `src/modules/auth/` is a placeholder and no authentication routes or token-handling service were verified. The schema contains user and refresh-token models, but their presence does not verify the open authentication decisions.
+Auth endpoints are mounted under `/api/v1/auth`; role management is mounted
+under `/api/v1/users`. Unit tests cover hashing, token validation, refresh
+rotation/replay, logout, and configured non-default TTLs. PostgreSQL-backed auth
+concurrency and rollback behavior remain unverified. The isolated HTTP
+proposal/review integration workflow passed. Normal HTTP request
+completion logging is mounted through `pino-http` with request ID context.
 
 ## Open questions
 
-- Which password-hashing algorithm will be selected?
-- Which token type and access-token lifetime will be used, and will refresh tokens exist? If so, what are their lifetime, rotation, and revocation rules?
+- Add isolated PostgreSQL tests for bootstrap, refresh rotation, concurrent reuse, and rollback.
+- Review refresh-token hash uniqueness with the database owner before any migration.

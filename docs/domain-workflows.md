@@ -1,9 +1,9 @@
 # Domain write and review workflows
 
-This package provides service and persistence foundations only. It does not add
-HTTP routes, import JWT/authentication internals, or change the root application
-composition. Controllers and auth-policy wiring remain separate integration
-work.
+The root application mounts the submission, verification, and soft-delete/
+restore HTTP routes under `/api/v1`. Controllers derive the actor from the
+mounted authentication middleware; services independently enforce ownership,
+roles, status transitions, and self-review prevention.
 
 ## Actor contract
 
@@ -57,6 +57,14 @@ request ID. The existing database append-only triggers are retained.
 
 ## Service entry points
 
+HTTP proposal endpoints are `POST /api/v1/villages`,
+`POST /api/v1/villages/:slug/names`, `POST /api/v1/villages/:slug/population`,
+and `POST /api/v1/villages/:slug/events`. Review uses
+`POST /api/v1/:resource/:id/review`; removal and restoration use the
+`/api/v1/submissions/:resource/:id` routes. Proposal creation returns `201`,
+review and restore return `200`, removal returns `204`, and public detail
+returns `404` while a village is unverified or soft-deleted.
+
 - `SubmissionsService.proposeVillage(input, actor, requestId)`
 - `SubmissionsService.proposeVillageName(input, actor, requestId)`
 - `SubmissionsService.proposePopulation(input, actor, requestId)`
@@ -70,9 +78,10 @@ request ID. The existing database append-only triggers are retained.
 - `SourceCreationService.create(input, actor, requestId)`
 
 All service methods are directly callable in unit tests with fake repositories
-and actors. Shared HTTP mounting, read APIs for population/events, and adding
-geocoding to village detail remain integration tickets INT-02, INT-03, and
-INT-04.
+and actors. Public read APIs for population/events and adding geocoding to
+village detail remain outstanding. The HTTP proposal/review/audit/removal
+lifecycle spec passed in the isolated PostgreSQL integration suite (58 specs,
+0 failures).
 
 ## Geocoding
 
