@@ -310,6 +310,8 @@ describe('Public API against PostgreSQL', () => {
           elevationM: 123.45,
           areaKm2: 6.789,
           updatedAt: '2021-01-01T00:00:00.000Z',
+          locations: [],
+          geographicRelations: [],
         },
       });
       const { body } = await api
