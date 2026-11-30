@@ -1,12 +1,11 @@
 import { ConflictError, ForbiddenError, NotFoundError, UnauthenticatedError, ValidationError } from '../../shared/errors/app-error';
 import type { Clock } from '../../shared/time/clock';
-import type { AuthCrypto } from './auth.crypto';
+import { parseTokenTtlMs, type AuthCrypto } from './auth.crypto';
 import { AUTH_ROLES, type AuthActor, type AuthRepository, type AuthRole, type AuthUser, type UserRoleRecord } from './auth.repository';
 import { adminBootstrapCredentialsSchema, userRoleBodySchema } from './auth.schemas';
 import { canManageRoles } from './authorization.policies';
 
 const ACCESS_TOKEN_ERROR = 'Invalid email or password';
-const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface PublicAuthUser {
   id: string;
@@ -21,11 +20,16 @@ export interface AuthSession {
 }
 
 export class AuthService {
+  private readonly refreshTokenTtlMs: number;
+
   constructor(
     private readonly repository: AuthRepository,
     private readonly crypto: AuthCrypto,
     private readonly clock: Clock,
-  ) {}
+    refreshTtl = '7d',
+  ) {
+    this.refreshTokenTtlMs = parseTokenTtlMs(refreshTtl);
+  }
 
   async login(email: string, password: string): Promise<AuthSession> {
     const user = await this.repository.findUserByEmail(email);
@@ -48,7 +52,7 @@ export class AuthService {
       this.crypto.hashRefreshToken(refreshToken),
       {
         tokenHash: this.crypto.hashRefreshToken(nextRefreshToken),
-        expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+        expiresAt: new Date(now.getTime() + this.refreshTokenTtlMs),
         now,
       },
     );
@@ -152,7 +156,7 @@ export class AuthService {
     await this.repository.createRefreshToken(
       user.id,
       this.crypto.hashRefreshToken(refreshToken),
-      new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+      new Date(now.getTime() + this.refreshTokenTtlMs),
     );
 
     return {

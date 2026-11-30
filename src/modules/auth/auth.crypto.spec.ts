@@ -19,6 +19,19 @@ describe('auth crypto', () => {
     expect(crypto.verifyAccessToken(token)).toBe('42');
   });
 
+  it('uses the configured access-token lifetime', () => {
+    const configuredCrypto = createAuthCrypto(
+      'test-secret-with-more-than-thirty-two-characters',
+      '2h',
+    );
+    const token = configuredCrypto.createAccessToken('42');
+    const payload = jwt.decode(token) as jwt.JwtPayload;
+
+    expect(payload.exp! - payload.iat!).toBe(2 * 60 * 60);
+    expect(configuredCrypto.verifyAccessToken(token)).toBe('42');
+    expect(crypto.verifyAccessToken(token)).toBeNull();
+  });
+
   it('rejects malformed, altered, and expired access tokens', () => {
     expect(crypto.verifyAccessToken('not-a-jwt')).toBeNull();
     const token = crypto.createAccessToken('42');
