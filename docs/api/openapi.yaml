@@ -5,8 +5,8 @@ info:
   license:
     name: Proprietary
   description: >
-    Current public read API. This specification excludes authentication,
-    write, review, and future population or event routes.
+    Versioned Qaryati API for public reads, authentication, sourced submissions,
+    verification, role management, soft deletion/restoration, and audit reads.
 servers:
   - url: http://localhost:3000
 
@@ -120,6 +120,14 @@ paths:
             type: string
             pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
             maxLength: 100
+        - name: search
+          in: query
+          required: false
+          description: Search verified village names, alternative names, slugs, and municipalities
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
         - $ref: '#/components/parameters/Sort'
         - $ref: '#/components/parameters/Order'
       responses:
@@ -131,6 +139,21 @@ paths:
                 $ref: '#/components/schemas/VillagePage'
         '400':
           $ref: '#/components/responses/ValidationError'
+    post:
+      operationId: proposeVillage
+      summary: Submit a village proposal
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VillageCreate'
+      responses:
+        '201': { description: Proposal created }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/villages/{slug}:
     get:
       operationId: getVillage
@@ -149,6 +172,47 @@ paths:
                     $ref: '#/components/schemas/VillageDetail'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/villages/{slug}/geocode:
+    post:
+      operationId: suggestVillageGeocoding
+      summary: Suggest external coordinates for a public village without overwriting stored coordinates
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                countryCode:
+                  type: string
+                  enum: [PS]
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                  default: 5
+      responses:
+        '200':
+          description: Geocoding suggestions; an empty array is returned on provider fallback
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GeocodingResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
   /api/v1/villages/{slug}/names:
@@ -173,6 +237,24 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+    post:
+      operationId: proposeVillageName
+      summary: Submit a village name proposal
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VillageNameCreate'
+      responses:
+        '201': { description: Proposal created }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/villages/{slug}/names/history:
     get:
       operationId: listVillageNameHistory
@@ -191,6 +273,79 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/VillageName'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/villages/{slug}/population:
+    get:
+      operationId: listVillagePopulation
+      summary: List verified population records for a public village
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paginated verified population records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PopulationRecord'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: proposePopulation
+      summary: Submit a population record proposal
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PopulationCreate'
+      responses:
+        '201': { description: Proposal created }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{slug}/population/report:
+    get:
+      operationId: getVillagePopulationReport
+      summary: Summarize population records between two dates
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Population report with absolute and percent change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PopulationReport'
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
@@ -224,6 +379,21 @@ paths:
                 $ref: '#/components/schemas/SourcePage'
         '400':
           $ref: '#/components/responses/ValidationError'
+    post:
+      operationId: createSource
+      summary: Create validated source metadata
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCreate'
+      responses:
+        '201': { description: Source created }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/sources/{id}:
     get:
       operationId: getSource
@@ -249,8 +419,374 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/villages/{slug}/events:
+    get:
+      operationId: listVillageEvents
+      summary: List verified and superseded public historical events
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200': { description: Paginated historical events, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: proposeHistoricalEvent
+      summary: Submit a historical event proposal
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HistoryCreate'
+      responses:
+        '201': { description: Proposal created }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{slug}/landmarks:
+    get:
+      operationId: listVillageLandmarks
+      summary: List verified public landmarks
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200': { description: Paginated landmarks, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{slug}/cultural-items:
+    get:
+      operationId: listVillageCulturalItems
+      summary: List verified public cultural items
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200': { description: Paginated cultural items, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{slug}/economic-activities:
+    get:
+      operationId: listVillageEconomicActivities
+      summary: List verified public economic activities
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200': { description: Paginated economic activities, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{slug}/facilities:
+    get:
+      operationId: listVillageFacilities
+      summary: List verified public facilities
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200': { description: Paginated facilities, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Authenticate with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Access and refresh tokens, content: { application/json: { schema: { $ref: '#/components/schemas/AuthSession' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Rotate a refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, minLength: 32 }
+      responses:
+        '200': { description: Rotated session, content: { application/json: { schema: { $ref: '#/components/schemas/AuthSession' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke a refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, minLength: 32 }
+      responses:
+        '200': { description: Refresh token revoked, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { loggedOut: { type: boolean } } } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/auth/me:
+    get:
+      operationId: getCurrentUser
+      summary: Get the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Current user, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/PublicAuthUser' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/users/{id}/role:
+    patch:
+      operationId: updateUserRole
+      summary: Change a user's role
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[1-9][0-9]*$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [contributor, verifier, admin] }
+      responses:
+        '200': { description: Role updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/submissions/villages/{id}:
+    patch:
+      operationId: updateVillageSubmission
+      summary: Edit the contributor's own pending village proposal
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VillageCreate' } } } }
+      responses:
+        '200': { description: Proposal updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: softDeleteVillage
+      summary: Soft-delete a village
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      responses:
+        '204': { description: Record soft-deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/submissions/village-names/{id}:
+    patch:
+      operationId: updateVillageNameSubmission
+      summary: Edit an own pending village-name proposal
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VillageNameCreate' } } } }
+      responses:
+        '200': { description: Proposal updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: softDeleteVillageName
+      summary: Soft-delete a village name
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      responses:
+        '204': { description: Record soft-deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/submissions/population-records/{id}:
+    patch:
+      operationId: updatePopulationSubmission
+      summary: Edit an own pending population proposal
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PopulationCreate' } } } }
+      responses:
+        '200': { description: Proposal updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: softDeletePopulationRecord
+      summary: Soft-delete a population record
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      responses:
+        '204': { description: Record soft-deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/submissions/historical-events/{id}:
+    patch:
+      operationId: updateHistoricalEventSubmission
+      summary: Edit an own pending historical-event proposal
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HistoryCreate' } } } }
+      responses:
+        '200': { description: Proposal updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: softDeleteHistoricalEvent
+      summary: Soft-delete a historical event
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      responses:
+        '204': { description: Record soft-deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/submissions/villages/{id}/restore:
+    post:
+      operationId: restoreVillage
+      summary: Restore a soft-deleted village
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      responses:
+        '200': { description: Record restored }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/submissions/village-names/{id}/restore:
+    post:
+      operationId: restoreVillageName
+      summary: Restore a soft-deleted village name
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      responses:
+        '200': { description: Record restored }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/submissions/population-records/{id}/restore:
+    post:
+      operationId: restorePopulationRecord
+      summary: Restore a soft-deleted population record
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      responses:
+        '200': { description: Record restored }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/submissions/historical-events/{id}/restore:
+    post:
+      operationId: restoreHistoricalEvent
+      summary: Restore a soft-deleted historical event
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      responses:
+        '200': { description: Record restored }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/{resource}/{id}/review:
+    post:
+      operationId: reviewSubmission
+      summary: Approve, reject, or dispute a submitted fact
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: resource, in: path, required: true, schema: { type: string, enum: [villages, village-names, village-locations, geographic-relations, population-records, historical-events, landmarks, cultural-items, economic-activities, facilities] } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [verified, rejected, disputed] }
+                note: { type: string, maxLength: 2000 }
+      responses:
+        '200': { description: Review applied }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/audit-log:
+    get:
+      operationId: listAuditLog
+      summary: List append-only audit entries
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: entityType, in: query, required: false, schema: { type: string } }
+        - { name: entityId, in: query, required: false, schema: { type: string } }
+        - { name: actorId, in: query, required: false, schema: { type: string } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200': { description: Paginated audit entries }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   parameters:
     Slug:
       name: slug
@@ -294,6 +830,30 @@ components:
         enum: [asc, desc]
         default: asc
   responses:
+    Forbidden:
+      description: Authenticated role does not permit this operation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Resource conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: Inbound rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication required or token invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     ValidationError:
       description: Invalid request
       content:
@@ -384,6 +944,52 @@ components:
             areaKm2:
               type: number
               nullable: true
+            locations:
+              type: array
+              items:
+                type: object
+                required: [latitude, longitude, description, origin]
+                properties:
+                  latitude:
+                    type: number
+                  longitude:
+                    type: number
+                  description:
+                    type: string
+                    nullable: true
+                  origin:
+                    type: string
+            geographicRelations:
+              type: array
+              items:
+                type: object
+                required: [placeNameAr, placeNameEn, placeType, relation, relatedVillageSlug]
+                properties:
+                  placeNameAr:
+                    type: string
+                  placeNameEn:
+                    type: string
+                  placeType:
+                    type: string
+                  relation:
+                    type: string
+                  relatedVillageSlug:
+                    type: string
+                    nullable: true
+    GeocodingResult:
+      type: object
+      required: [latitude, longitude, displayName]
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        displayName:
+          type: string
     VillageName:
       type: object
       required:
@@ -417,6 +1023,56 @@ components:
         meaningOrOrigin:
           type: string
           nullable: true
+    PopulationRecord:
+      type: object
+      required: [id, value, referenceDate, datePrecision, isConflict, sourceId]
+      properties:
+        id:
+          type: integer
+        value:
+          type: integer
+          minimum: 0
+        referenceDate:
+          type: string
+          format: date
+        datePrecision:
+          type: string
+        isConflict:
+          type: boolean
+        sourceId:
+          type: integer
+    PopulationReport:
+      type: object
+      required: [data, from, to, absoluteChange, percentChange]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [referenceDate, value, isConflict, sourceId]
+            properties:
+              referenceDate:
+                type: string
+                format: date
+              value:
+                type: integer
+                minimum: 0
+              isConflict:
+                type: boolean
+              sourceId:
+                type: integer
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        absoluteChange:
+          type: integer
+          nullable: true
+        percentChange:
+          type: number
+          nullable: true
     PaginationMeta:
       type: object
       required: [page, pageSize, totalItems, totalPages]
@@ -447,6 +1103,96 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GovernorateVillageSummary'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+    AuthSession:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [user, accessToken, refreshToken]
+          properties:
+            user:
+              $ref: '#/components/schemas/PublicAuthUser'
+            accessToken:
+              type: string
+            refreshToken:
+              type: string
+    PublicAuthUser:
+      type: object
+      required: [id, email, role]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [contributor, verifier, admin]
+    SourceCreate:
+      type: object
+      required: [title, type]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        author: { type: string, maxLength: 300, nullable: true }
+        publisher: { type: string, maxLength: 300, nullable: true }
+        url: { type: string, format: uri, nullable: true }
+        publicationYear: { type: integer, nullable: true }
+        type: { type: string, enum: [book, census, article, archive, website, oral_history] }
+    VillageCreate:
+      type: object
+      required: [slug, governorateId]
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120 }
+        governorateId: { type: string, pattern: '^[1-9][0-9]*$' }
+        municipality: { type: string, maxLength: 200, nullable: true }
+        overview: { type: string, maxLength: 10000, nullable: true }
+        elevationM: { type: number, nullable: true }
+        areaKm2: { type: number, minimum: 0, exclusiveMinimum: true, nullable: true }
+        sourceId: { type: string, nullable: true }
+        supersedesId: { type: string, nullable: true }
+    VillageNameCreate:
+      type: object
+      required: [value, language, type]
+      properties:
+        value: { type: string, minLength: 1, maxLength: 300 }
+        valueNormalized: { type: string, maxLength: 300, nullable: true }
+        language: { type: string, enum: [ar, en] }
+        type: { type: string, enum: [official, alternative, transliteration, former, historical] }
+        isCurrent: { type: boolean, default: false }
+        validFrom: { type: string, maxLength: 100, nullable: true }
+        validTo: { type: string, maxLength: 100, nullable: true }
+        meaningOrOrigin: { type: string, maxLength: 5000, nullable: true }
+        sourceId: { type: string, nullable: true }
+        supersedesId: { type: string, nullable: true }
+    PopulationCreate:
+      type: object
+      required: [value, referenceDate, sourceId]
+      properties:
+        value: { type: integer, minimum: 0 }
+        referenceDate: { type: string, format: date }
+        datePrecision: { type: string, enum: [year, month, day, decade, century], default: year }
+        sourceId: { type: string, pattern: '^[1-9][0-9]*$' }
+        supersedesId: { type: string, nullable: true }
+    HistoryCreate:
+      type: object
+      required: [title, eventDate, sourceId]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        description: { type: string, maxLength: 10000, nullable: true }
+        eventDate: { type: string, format: date }
+        datePrecision: { type: string, enum: [year, month, day, decade, century], default: year }
+        sourceId: { type: string, pattern: '^[1-9][0-9]*$' }
+        supersedesId: { type: string, nullable: true }
+    GenericPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: {}
         meta:
           $ref: '#/components/schemas/PaginationMeta'
     SourceSummary:

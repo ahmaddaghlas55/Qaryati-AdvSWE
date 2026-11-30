@@ -1,11 +1,20 @@
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 
 import type {
   FindPopulationPageArgs,
   PopulationDatePrecision,
   PopulationRecordSummary,
   PopulationRepository,
+  PopulationReport,
+  PopulationReportArgs,
 } from './population.repository';
+
+interface PopulationReportRow {
+  reference_date: Date;
+  value: number;
+  is_conflict: boolean;
+  source_id: bigint;
+}
 
 export class PrismaPopulationRepository implements PopulationRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -54,6 +63,40 @@ export class PrismaPopulationRepository implements PopulationRepository {
         sourceId: record.sourceId.toString(),
       })),
       totalItems,
+    };
+  }
+
+  async findReport(args: PopulationReportArgs): Promise<PopulationReport> {
+    const rows = await this.prisma.$queryRaw<PopulationReportRow[]>(Prisma.sql`
+      SELECT reference_date, value, is_conflict, source_id
+      FROM population_records
+      WHERE village_id = ${BigInt(args.villageId)}
+        AND status = 'verified'
+        AND deleted_at IS NULL
+        AND reference_date >= ${new Date(`${args.from}T00:00:00.000Z`)}
+        AND reference_date <= ${new Date(`${args.to}T23:59:59.999Z`)}
+      ORDER BY reference_date ASC, id ASC
+    `);
+    const data = rows.map((row) => ({
+      referenceDate: row.reference_date.toISOString().slice(0, 10),
+      value: row.value,
+      isConflict: row.is_conflict,
+      sourceId: row.source_id.toString(),
+    }));
+    const first = data[0]?.value;
+    const last = data[data.length - 1]?.value;
+    const absoluteChange =
+      first !== undefined && last !== undefined ? last - first : null;
+    const percentChange =
+      first !== undefined && first !== 0 && last !== undefined
+        ? ((last - first) / first) * 100
+        : null;
+    return {
+      data,
+      from: args.from,
+      to: args.to,
+      absoluteChange,
+      percentChange,
     };
   }
 }

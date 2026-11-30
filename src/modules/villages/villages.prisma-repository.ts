@@ -25,6 +25,21 @@ interface CountRow {
   total_items: bigint;
 }
 
+interface LocationRow {
+  latitude: Prisma.Decimal;
+  longitude: Prisma.Decimal;
+  description: string | null;
+  origin: string;
+}
+
+interface GeographicRelationRow {
+  place_name_ar: string;
+  place_name_en: string;
+  place_type: string;
+  relation: string;
+  related_village_slug: string | null;
+}
+
 export function buildVillageOrderBy(
   sort: 'slug' | 'updatedAt',
   order: 'asc' | 'desc',
@@ -50,6 +65,25 @@ export class PrismaVillageRepository implements VillageRepository {
     const governorateFilter = query.governorateSlug
       ? Prisma.sql`AND g.slug = ${query.governorateSlug}`
       : Prisma.empty;
+    const searchFilter = query.search
+      ? Prisma.sql`
+          AND (
+            v.slug ILIKE ${`%${query.search}%`}
+            OR v.municipality ILIKE ${`%${query.search}%`}
+            OR EXISTS (
+              SELECT 1
+              FROM village_names vn_search
+              WHERE vn_search.village_id = v.id
+                AND vn_search.deleted_at IS NULL
+                AND vn_search.status IN ('verified', 'superseded')
+                AND (
+                  vn_search.value ILIKE ${`%${query.search}%`}
+                  OR vn_search.value_normalized ILIKE ${`%${query.search}%`}
+                )
+            )
+          )
+        `
+      : Prisma.empty;
     const orderBy = buildVillageOrderBy(query.sort, query.order);
 
     const [countRows, pageRows] = await this.prisma.$transaction([
@@ -60,6 +94,7 @@ export class PrismaVillageRepository implements VillageRepository {
         WHERE v.status = ${query.status}
           AND v.deleted_at IS NULL
           ${governorateFilter}
+          ${searchFilter}
       `),
       this.prisma.$queryRaw<VillageRow[]>(Prisma.sql`
         SELECT
@@ -82,6 +117,7 @@ export class PrismaVillageRepository implements VillageRepository {
         WHERE v.status = ${query.status}
           AND v.deleted_at IS NULL
           ${governorateFilter}
+          ${searchFilter}
         GROUP BY v.id, v.slug, g.slug, g.name_ar, g.name_en, v.municipality, v.updated_at
         ORDER BY ${orderBy}
         OFFSET ${query.skip}
@@ -126,7 +162,36 @@ export class PrismaVillageRepository implements VillageRepository {
     `);
 
     const row = rows[0];
-    return row ? this.toDetail(row) : null;
+    if (!row) return null;
+
+    const [locationRows, relationRows] = await Promise.all([
+      this.prisma.$queryRaw<LocationRow[]>(Prisma.sql`
+        SELECT vl.latitude, vl.longitude, vl.description, vl.origin
+        FROM village_locations vl
+        INNER JOIN villages v ON v.id = vl.village_id
+        WHERE v.slug = ${slug}
+          AND v.status = ${status}
+          AND v.deleted_at IS NULL
+          AND vl.status = 'verified'
+          AND vl.deleted_at IS NULL
+        ORDER BY vl.updated_at DESC, vl.id ASC
+      `),
+      this.prisma.$queryRaw<GeographicRelationRow[]>(Prisma.sql`
+        SELECT gr.place_name_ar, gr.place_name_en, gr.place_type, gr.relation,
+               rv.slug AS related_village_slug
+        FROM geographic_relations gr
+        INNER JOIN villages v ON v.id = gr.village_id
+        LEFT JOIN villages rv ON rv.id = gr.related_village_id
+        WHERE v.slug = ${slug}
+          AND v.status = ${status}
+          AND v.deleted_at IS NULL
+          AND gr.status = 'verified'
+          AND gr.deleted_at IS NULL
+        ORDER BY gr.id ASC
+      `),
+    ]);
+
+    return this.toDetail(row, locationRows, relationRows);
   }
 
   private toSummary(row: VillageRow): VillageSummary {
@@ -143,12 +208,29 @@ export class PrismaVillageRepository implements VillageRepository {
     };
   }
 
-  private toDetail(row: VillageRow): VillageDetail {
+  private toDetail(
+    row: VillageRow,
+    locations: LocationRow[] = [],
+    geographicRelations: GeographicRelationRow[] = [],
+  ): VillageDetail {
     return {
       ...this.toSummary(row),
       overview: row.overview ?? null,
       elevationM: row.elevation_m == null ? null : Number(row.elevation_m),
       areaKm2: row.area_km2 == null ? null : Number(row.area_km2),
+      locations: locations.map((location) => ({
+        latitude: Number(location.latitude),
+        longitude: Number(location.longitude),
+        description: location.description,
+        origin: location.origin,
+      })),
+      geographicRelations: geographicRelations.map((relation) => ({
+        placeNameAr: relation.place_name_ar,
+        placeNameEn: relation.place_name_en,
+        placeType: relation.place_type,
+        relation: relation.relation,
+        relatedVillageSlug: relation.related_village_slug,
+      })),
     };
   }
 }

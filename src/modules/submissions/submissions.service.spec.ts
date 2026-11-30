@@ -224,12 +224,12 @@ describe('SubmissionsService', () => {
     service = new SubmissionsService(repository, undefined, fixedClock);
   });
 
-  it('rejects non-positive values and future population dates', async () => {
+  it('rejects negative and non-integer values and future population dates', async () => {
     await expectAsync(
       service.proposePopulation(populationInput({ value: -1 }), contributor, 'req-1'),
     ).toBeRejectedWithError(ValidationError);
     await expectAsync(
-      service.proposePopulation(populationInput({ value: 0 }), contributor, 'req-zero'),
+      service.proposePopulation(populationInput({ value: 1.5 }), contributor, 'req-fraction'),
     ).toBeRejectedWithError(ValidationError);
     await expectAsync(
       service.proposePopulation(
@@ -246,6 +246,15 @@ describe('SubmissionsService', () => {
       ),
     ).toBeRejectedWithError('Population reference date cannot be in the future');
     expect(repository.records).toHaveSize(0);
+  });
+
+  it('accepts zero population values', async () => {
+    const proposal = await service.proposePopulation(
+      populationInput({ value: 0 }),
+      contributor,
+      'req-zero',
+    );
+    expect(proposal.data.value).toBe(0);
   });
 
   it('keeps same-year values from different sources and flags both conflicting records', async () => {
