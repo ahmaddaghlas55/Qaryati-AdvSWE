@@ -276,10 +276,10 @@ Each area owner is accountable for coordinating and checking its decisions, not 
 - **Status:** **Agreed — review needed.** Confirm local Compose startup and CI pipeline behavior.
 
 #### #37 — Git workflow
-- **Decision:** Keep the **existing course rulebook Git workflow**; under the team's chosen practice, **any team member may merge**.
+- **Decision:** Rulebook (CONTRIBUTING.md): only the reviewer merges, and no one merges their own PR. The earlier note that "any team member may merge" is superseded by the rulebook pending team agreement.
 - **Rationale:** Avoid imposing a new branching/review model on the current team.
 - **Owner / deadline:** Mahmood (Mah) — 30 Nov 2026.
-- **Status:** **Agreed — review needed.** Verify the exact rulebook actually permits the chosen merge practice; adjust only if required by the course.
+- **Status:** **Open.** Merge record: #14, #16, #19 merged by the author without review; #23 and #24 merged by the author without review (see PR comments). #20, #21 merged; #22 closed as superseded by #23. Team to agree the self-merge rule.
 
 #### #38 — Architecture Decision Records (ADRs)
 - **Decision:** Write three ADR files in **`docs/adr/`**:
