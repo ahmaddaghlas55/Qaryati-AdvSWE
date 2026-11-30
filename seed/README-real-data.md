@@ -1,19 +1,39 @@
-# Real-data seed limitation
+# Real-data seed
 
-The existing `dev-sample-villages.sql` and `dev-sample-sources.sql` fixtures are
-fictional and remain useful for local and automated testing. They must not be
-presented as sourced historical facts.
+`seed/real-nablus-villages.sql` seeds 12 real localities from Nablus Governorate.
+It preserves the separate fictional development fixtures in
+`dev-sample-villages.sql` and `dev-sample-sources.sql`.
 
-No credible 10–20-village real-data seed could be prepared without a verified
-external source table and administrative coordinates. At this implementation
-stage, adding real records would require manual validation of:
+The source is the Palestinian Central Bureau of Statistics:
+[Projected Mid-Year Population for Nablus Governorate by Locality 2017-2026](https://microdata.pcbs.gov.ps/statisticsIndicatorsTables.aspx?lang=en&table_id=698),
+published 30 May 2021.
 
-- official Palestinian Arabic and English names;
-- governorate affiliation;
-- reliable population references and years;
-- coordinates and geographic descriptions;
-- source title, publisher, year, and URL.
+The seed uses:
 
-Until those sources are checked, do not replace or overwrite the fictional seed
-records. The seed process may remain reproducible for development fixtures, and
-no invented population or historical values have been added.
+- official English and Arabic locality names from the PCBS table;
+- Nablus Governorate affiliation;
+- PCBS 2017 projected mid-year population values;
+- a stable source record;
+- no invented coordinates or historical facts.
+
+Coordinates are intentionally omitted because the selected source does not provide
+verified coordinates. The script uses an existing application user as `created_by`
+and never creates a placeholder account or password.
+
+## Execution
+
+Run against an explicitly configured disposable or development database:
+
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f seed/real-nablus-villages.sql
+```
+
+The script is idempotent for:
+
+- governorate slug;
+- source title;
+- verified village slug;
+- current official Arabic and English names;
+- population year/source combination.
+
+It does not update existing rows or delete existing records.
