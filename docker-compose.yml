@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: qaryati
     ports:
-      - "5434:5432"
+      - "${DB_HOST_PORT:-5434}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -15,16 +15,30 @@ services:
       timeout: 3s
       retries: 10
 
-  api:
-    build: .
-    env_file: .env
+  migrate:
+    build:
+      context: .
+      target: build
+    env_file: ${QARYATI_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql://qaryati:${DB_PASSWORD}@db:5432/qaryati
     depends_on:
       db:
         condition: service_healthy
+    command: ["npx", "prisma", "migrate", "deploy"]
+
+  api:
+    build: .
+    env_file: ${QARYATI_ENV_FILE:-.env}
+    environment:
+      DATABASE_URL: postgresql://qaryati:${DB_PASSWORD}@db:5432/qaryati
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
-      - "3000:3000"
+      - "${API_HOST_PORT:-3000}:3000"
     healthcheck:
       test:
         - CMD
