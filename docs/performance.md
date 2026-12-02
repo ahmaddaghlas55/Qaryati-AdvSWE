@@ -1,15 +1,17 @@
 # Performance testing
 
-## Fresh baseline: 2026-11-30
+## Historical baseline: 2026-11-30 (threshold status inconclusive)
 
-These are newly measured baselines on commit `7fa246c` (the runtime/test
-implementation at the start of this resumed session), using the isolated
-`qaryati_test` PostgreSQL database and synthetic fixtures. They are **not** a
-before/after optimization comparison. No production query/cache/index change
-was made: the observed read p95 and representative SQL execution were below
-the agreed 500 ms HTTP target, and the village repository/schema is Ahmad's
-owned shared surface. Coordinate a targeted optimization with him before
-changing it.
+These are historical baseline measurements on commit `7fa246c` using the
+isolated `qaryati_test` PostgreSQL database and synthetic fixtures. They are
+**not** a before/after optimization comparison. The raw k6 exports do not
+support an unqualified pass claim: the latency and failure thresholds are
+recorded as `false`, while the failure metric reports a zero rate alongside
+all requests counted as failures and zero passes. The previously recorded
+green CLI summary is not retained as machine-readable output, so the exact
+threshold outcome is inconclusive. Treat latency values below as historical
+observations only, not verified threshold passes. No production query,
+cache, or index change was made.
 
 ### Environment and data
 
@@ -58,24 +60,26 @@ Compose project, `down -v`, or `prisma migrate reset`.
 
 ### Results
 
-The k6 terminal summaries completed with exit code `0`; all configured p95 and
-failure-rate thresholds passed. The JSON exports are retained at
+The JSON exports are retained at
 [read-20261130.json](../test/load/results/read-20261130.json) and
 [write-20261130.json](../test/load/results/write-20261130.json). The write
 export's `setup_data` token field was removed after the run; raw credentials
-are not retained. k6's exported `thresholds` booleans say `false` despite the
-CLI's green threshold output and `value: 0` error rate, so use the completed
-CLI summary below as pass/fail evidence and the JSON for timing distributions.
+are not retained. Both exports mark the duration threshold `false`. The
+failure metric's `value` is zero, but its threshold is also `false`, with
+`fails` equal to the full request count and `passes` equal to zero. This
+conflict cannot be resolved from the committed artifacts. The following
+table reports the exported latency values without asserting a threshold pass.
 
-| Workload | Requests | Throughput | Mean latency | P95 latency | P99 latency | HTTP failures | Checks |
+| Workload | Requests | Throughput | Mean latency | P95 latency | P99 latency | Exported HTTP failure metric | Checks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Public reads | 43,114 | 143.27 req/s | 14.52 ms | 29.42 ms | 94.64 ms | 0 / 43,114 (0.00%) | 43,113 / 43,113 passed |
-| Authenticated proposals | 93,307 | 310.64 req/s | 160.34 ms | 219.01 ms | 299.08 ms | 0 / 93,307 (0.00%) | 93,306 / 93,306 returned 201 |
+| Public reads | 43,114 | 143.27 req/s | 14.52 ms | 29.42 ms | 94.64 ms | `value: 0`; threshold false, counters contradictory | 43,113 passed, 0 failed |
+| Authenticated proposals | 93,307 | 310.64 req/s | 160.34 ms | 219.01 ms | 299.08 ms | `value: 0`; threshold false, counters contradictory | 93,306 passed, 0 failed |
 
 The read route p95s were 20.36 ms (detail), 30.33 ms (governorate filter),
 and 32.56 ms (list). The write maximum was 531.53 ms; its p95 remained below
-the 500 ms objective. Business-rule failures were zero; unexpected HTTP
-failures were zero.
+the 500 ms objective by the numeric latency values. Checks show the expected
+response for every measured request, but the committed HTTP failure threshold
+fields are contradictory and cannot establish a valid threshold pass.
 
 ### Bottleneck evidence and disposition
 
@@ -92,13 +96,14 @@ claimed.
 
 | Comparison | Baseline | Optimized | Change |
 | --- | ---: | ---: | ---: |
-| Read mean / p95 / throughput / failures | 14.52 ms / 29.42 ms / 143.27 req/s / 0.00% | Not measured | Not available |
-| Write mean / p95 / throughput / failures | 160.34 ms / 219.01 ms / 310.64 req/s / 0.00% | Not measured | Not available |
+| Read mean / p95 / throughput / failures | 14.52 ms / 29.42 ms / 143.27 req/s / inconsistent export | Not measured | Not available |
+| Write mean / p95 / throughput / failures | 160.34 ms / 219.01 ms / 310.64 req/s / inconsistent export | Not measured | Not available |
 
-An optimization requires coordination with Ahmad because the candidate list
-query is in his owned village repository. This delivery reports the baseline
-and plan evidence but does not satisfy the required evidence-based before/after
-optimization comparison.
+The query plan establishes aggregation/sort work, not a material bottleneck.
+No optimization is justified by retained evidence, so no before/after
+comparison is claimed. A new measurement must first reproduce the same dataset
+and yield internally consistent k6 threshold evidence before it can serve as
+a comparison baseline.
 
 ## Historical baseline: 2026-11-29
 
@@ -163,7 +168,10 @@ The 2026-11-29 runs used Windows build 26200 on an Intel Core i7-12650H with 16 
 
 ## Measured results
 
-Both five-minute runs held 50 virtual users. All overall and per-route k6 thresholds passed with exit code `0`.
+The historical report records both five-minute runs at 50 virtual users as
+passing all thresholds. The raw k6 exports and exact source commit were not
+preserved, so that threshold claim cannot be independently verified and is
+not treated as current pass evidence.
 
 | Run | Requests | Requests/s | Mean | p95 | p99 | HTTP failures |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -180,4 +188,37 @@ Eight `docker stats --no-stream` samples showed PostgreSQL at 27.77–34.50% CPU
 
 Read-only `EXPLAIN (ANALYZE, BUFFERS)` after the runs measured 0.394 ms for the unfiltered count and 2.674 ms for the unfiltered page query with `OFFSET 980 LIMIT 20`. The page query scanned the village and name tables, grouped and sorted 1,000 candidate rows, then returned 20. A representative south-governorate query at `OFFSET 80 LIMIT 20` took 2.268 ms. These are individual database samples with shared buffer hits. The unfiltered list also had the highest HTTP p95 in both runs.
 
-The historical repeat measured run-to-run variation on the same service code. Its list aggregation was a candidate follow-up, not a proven bottleneck. The fresh 2026-11-30 baseline and query plan above supersede the outdated statement that no fresh workload was measured, but still do not provide an optimization comparison.
+The historical repeat was reported as measuring run-to-run variation on the
+same service code. Its list aggregation was a candidate follow-up, not a proven
+bottleneck. The 2026-11-30 latency observations and query plan do not provide
+a reliable threshold verdict or an optimization comparison.
+
+## Search workload added: 2026-12-02 (not measured)
+
+The current `test/load/villages.k6.js` exercises four public read paths per
+iteration: paginated list, detail, governorate-filtered list, and village-name
+search. Setup verifies that search returns all 1,000 seeded public fixture
+villages and that its first result is `fixture-village-0001`. The search route
+has the same p95 and HTTP-failure thresholds as the other routes. k6's summary
+now reports average, p95, p99, max, throughput, numeric targets, raw k6
+threshold results, and checks.
+
+This scenario has **not been measured** in this worktree. At audit time, the
+dedicated test port `127.0.0.1:55434` was unavailable, Docker Desktop's engine
+pipe was unavailable, and k6 was not installed on the host. Do not infer a
+search latency or claim a read threshold pass from the older list/detail/filter
+run, which did not issue search requests.
+
+When the isolated integration service and Docker/k6 runner are available, build
+and start the benchmark server as described above, then run:
+
+```powershell
+docker run --rm --mount "type=bind,source=$((Resolve-Path test/load).Path),target=/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/read-search-YYYYMMDD.json --summary-trend-stats 'avg,p(95),p(99),max' -e BASE_URL=http://host.docker.internal:53000 /scripts/villages.k6.js
+```
+
+The authenticated-write script logs in once and posts valid village proposals.
+Each iteration adds a proposal and an append-only audit row. It does not delete
+those rows; repeat runs require the dedicated disposable test database to be
+recreated outside the development database. The script now writes its summary
+to stdout only so it cannot overwrite another run's fixed result path; use
+k6's `--summary-export` to choose a unique output file.

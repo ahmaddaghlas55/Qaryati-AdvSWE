@@ -89,13 +89,14 @@ export function handleSummary(data) {
     p99LatencyMs: duration.values['p(99)'],
     maxLatencyMs: duration.values.max,
     errorRate: errors.values.rate,
-    thresholdsPassed:
+    numericTargetsMet:
       duration.values['p(95)'] < 500 && errors.values.rate < 0.01,
+    k6ThresholdResults: {
+      duration: duration.thresholds,
+      httpFailures: errors.thresholds,
+    },
     checks: data.root_group.checks,
   };
 
-  return {
-    '/scripts/results/write-merged-main.json': `${JSON.stringify(summary, null, 2)}\n`,
-    stdout: `${JSON.stringify(summary)}\n`,
-  };
+  return { stdout: `${JSON.stringify(summary, null, 2)}\n` };
 }
