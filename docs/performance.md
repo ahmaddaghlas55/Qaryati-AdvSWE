@@ -1,5 +1,76 @@
 # Performance testing
 
+## Current measurements: 2026-12-02
+
+Runs used Node.js `v24.13.1` on Windows, Docker Engine `29.9.2`, PostgreSQL
+17 Alpine on a tmpfs-backed Compose service, and `grafana/k6:1.0.0`. The
+database identity was verified as `qaryati_test` / `qaryati_test` / `public` at
+`127.0.0.1:55434`. Integration tests passed (58 specs) before the benchmark.
+The read run started with 1,000 generated fixture villages, 1,010 fixture
+names, and one verified village left by the lifecycle integration test (1,001
+verified, non-deleted rows in total); it ran before the write workload.
+
+The read scenario held 50 VUs for five minutes and exercised listing, detail,
+governorate filtering, and search. Search setup verified the 999 searchable
+fixtures (one public fixture intentionally has no English name). The k6
+`handleSummary` runtime values and threshold objects reported:
+
+| Route | Average | P95 | P99 | HTTP failure rate |
+| --- | ---: | ---: | ---: | ---: |
+| List | 17.63 ms | 42.76 ms | 80.40 ms | 0% |
+| Detail | 14.14 ms | 45.23 ms | 84.45 ms | 0% |
+| Governorate filter | 15.31 ms | 40.13 ms | 75.30 ms | 0% |
+| Search | 18.44 ms | 43.75 ms | 79.04 ms | 0% |
+| Overall | 16.38 ms | 42.94 ms | 79.36 ms | 0% |
+
+Overall throughput was 187.13 requests/s (56,334 requests); maximum latency
+was 176.35 ms. The custom k6 summary recorded both configured thresholds as
+`ok: true`; all 56,332 checks passed. The read wrapper did not persist its
+process exit code. The k6
+`--summary-export` file disagrees: it records both threshold flags `false` and
+counts all requests as failed while `http_req_failed.value` is zero. Keep this
+as a **runtime-summary pass with raw-export inconsistency and exit code
+unverified**, not an unqualified pass.
+
+The authenticated-write scenario also held 50 VUs for five minutes and used
+real login followed by valid `POST /api/v1/villages` proposals. It completed
+138,761 requests at 462.03 requests/s; average 107.78 ms, p95 164.36 ms, p99
+237.49 ms, max 469.90 ms, 0% reported HTTP failures, and 138,760 successful
+201 checks. Its captured process exit code was `0`, and its runtime summary
+reported both thresholds `ok: true`. The raw summary-export again reports
+threshold booleans `false` and contradictory all-failed counters. The
+`setup_data` field was removed from the exported JSON before retention.
+
+The write run created 138,760 proposed rows and 138,760 corresponding
+`submission.created` audit rows in the dedicated tmpfs test database. It did
+not use the development database. The load script does not delete proposal or
+append-only audit rows; the test service must be recreated between write runs.
+
+A later integration-suite rerun on this already-used database reported eight
+failures because the lifecycle integration test leaves verified
+`http-lifecycle-*` villages behind. These records changed public-list fixture
+counts and are unrelated to k6 proposals. The first clean-database integration
+run passed 58 specs. The test cleanup issue is outside this performance-owned
+change; do not treat the later rerun as a product regression or a passing run.
+
+Read-only query profiles do not show a material bottleneck at this data size.
+Before writes, `EXPLAIN (ANALYZE, BUFFERS)` measured 2.685 ms for the unfiltered
+village page at `OFFSET 980 LIMIT 20` and 1.764 ms for the search count. After
+the write run, the paginated search page at `OFFSET 80 LIMIT 20` took 3.258 ms.
+Its plan used `villages_status_idx` for public villages and sequentially scanned
+the small `village_names` fixture table (about 1,000 rows); grouping/sorting
+returned 20 rows. This and the HTTP p95 values do not justify adding an index
+or restructuring the query. No application query optimization was made.
+
+Artifacts: [read runtime summary](../test/load/results/read-search-20261202-retry-cli.log),
+[read k6 export](../test/load/results/read-search-20261202-retry.json),
+[write runtime summary](../test/load/results/write-20261202-cli.log),
+[write k6 export](../test/load/results/write-20261202.json), and
+[write exit code](../test/load/results/write-20261202.exitcode). Raw JSON
+threshold fields are retained even though they conflict with the runtime
+summary; the discrepancy needs resolution before relying on summary-export
+threshold booleans in automation.
+
 ## Historical baseline: 2026-11-30 (threshold status inconclusive)
 
 These are historical baseline measurements on commit `7fa246c` using the
@@ -193,24 +264,23 @@ same service code. Its list aggregation was a candidate follow-up, not a proven
 bottleneck. The 2026-11-30 latency observations and query plan do not provide
 a reliable threshold verdict or an optimization comparison.
 
-## Search workload added: 2026-12-02 (not measured)
+## Search workload details
 
 The current `test/load/villages.k6.js` exercises four public read paths per
 iteration: paginated list, detail, governorate-filtered list, and village-name
-search. Setup verifies that search returns all 1,000 seeded public fixture
+search. Setup verifies that search returns all 999 matching seeded public fixture
 villages and that its first result is `fixture-village-0001`. The search route
 has the same p95 and HTTP-failure thresholds as the other routes. k6's summary
 now reports average, p95, p99, max, throughput, numeric targets, raw k6
 threshold results, and checks.
 
-This scenario has **not been measured** in this worktree. At audit time, the
-dedicated test port `127.0.0.1:55434` was unavailable, Docker Desktop's engine
-pipe was unavailable, and k6 was not installed on the host. Do not infer a
-search latency or claim a read threshold pass from the older list/detail/filter
-run, which did not issue search requests.
+The 2026-12-02 measurement is recorded above. Earlier 2026-11-30 and
+2026-11-29 read runs did not issue search requests and are not evidence for
+search latency.
 
-When the isolated integration service and Docker/k6 runner are available, build
-and start the benchmark server as described above, then run:
+To reproduce the read workload after the isolated integration service is
+migrated and seeded, build and start the benchmark server as described above,
+then run:
 
 ```powershell
 docker run --rm --mount "type=bind,source=$((Resolve-Path test/load).Path),target=/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/read-search-YYYYMMDD.json --summary-trend-stats 'avg,p(95),p(99),max' -e BASE_URL=http://host.docker.internal:53000 /scripts/villages.k6.js

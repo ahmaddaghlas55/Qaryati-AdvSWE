@@ -56,10 +56,10 @@ export function setup() {
   });
   if (
     search.status !== 200 ||
-    search.json('meta.totalItems') !== 1000 ||
+    search.json('meta.totalItems') !== 999 ||
     search.json('data.0.slug') !== 'fixture-village-0001'
   ) {
-    throw new Error('The benchmark requires all 1,000 searchable village fixtures.');
+    throw new Error('The benchmark requires all 999 searchable village fixtures.');
   }
 }
 
