@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
-import type { PrismaClient } from '@prisma/client';
+import type { AppUser, PrismaClient } from '@prisma/client';
 import request from 'supertest';
 
 import { assertTestDatabase, configureTestEnvironment } from './database';
 import { seedPublicApiFixtures } from './fixtures';
 
 describe('proposal review and audit HTTP lifecycle', () => {
-  const suffix = randomUUID();
-  const createdUserIds: bigint[] = [];
-  const createdVillageIds: bigint[] = [];
+  const createdVillageSlugs: string[] = [];
+  const password = 'integration-only-password';
+  let contributor!: AppUser;
+  let verifier!: AppUser;
   let prisma: PrismaClient;
   let disconnect: () => Promise<void>;
   let api: ReturnType<typeof request>;
@@ -25,65 +26,57 @@ describe('proposal review and audit HTTP lifecycle', () => {
     disconnect = disconnectPrisma;
     await assertTestDatabase();
     await seedPublicApiFixtures();
-    api = request(createApp());
-  }, 30_000);
 
-  afterAll(async () => {
-  try {
-    if (createdUserIds.length > 0) {
-      await prisma.$transaction(async (tx) => {
-        await tx.auditLog.deleteMany({
-          where: {
-            actorId: { in: createdUserIds },
-          },
-        });
-
-        await tx.refreshToken.deleteMany({
-          where: {
-            userId: { in: createdUserIds },
-          },
-        });
-
-        await tx.village.deleteMany({
-          where: {
-            id: { in: createdVillageIds },
-          },
-        });
-
-        await tx.appUser.deleteMany({
-          where: {
-            id: { in: createdUserIds },
-          },
-        });
-      });
-    }
-  } finally {
-    await disconnect();
-  }
-});
-
-  it('submits, independently reviews, audits, removes, and restores a village', async () => {
-    const suffix = randomUUID();
-    const password = 'integration-only-password';
     const passwordHash = await bcrypt.hash(password, 4);
-    const [contributor, verifier] = await Promise.all([
-      prisma.appUser.create({
-        data: {
-          email: `contributor-${suffix}@example.test`,
+    [contributor, verifier] = await Promise.all([
+      prisma.appUser.upsert({
+        where: { email: 'lifecycle-contributor@example.test' },
+        update: { passwordHash, role: 'contributor', isActive: true },
+        create: {
+          email: 'lifecycle-contributor@example.test',
           passwordHash,
           role: 'contributor',
           isActive: true,
         },
       }),
-      prisma.appUser.create({
-        data: {
-          email: `verifier-${suffix}@example.test`,
+      prisma.appUser.upsert({
+        where: { email: 'lifecycle-verifier@example.test' },
+        update: { passwordHash, role: 'verifier', isActive: true },
+        create: {
+          email: 'lifecycle-verifier@example.test',
           passwordHash,
           role: 'verifier',
           isActive: true,
         },
       }),
     ]);
+
+    api = request(createApp());
+  }, 30_000);
+
+  afterEach(async () => {
+    if (!prisma) return;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.refreshToken.deleteMany({
+        where: { userId: { in: [contributor.id, verifier.id] } },
+      });
+
+      if (createdVillageSlugs.length > 0) {
+        await tx.village.deleteMany({
+          where: { slug: { in: createdVillageSlugs } },
+        });
+      }
+    });
+
+    createdVillageSlugs.length = 0;
+  });
+  afterAll(async () => {
+    await disconnect?.();
+  });
+
+  it('submits, independently reviews, audits, removes, and restores a village', async () => {
+    const suffix = randomUUID();
     const [contributorLogin, verifierLogin] = await Promise.all([
       api.post('/api/v1/auth/login').send({ email: contributor.email, password }).expect(200),
       api.post('/api/v1/auth/login').send({ email: verifier.email, password }).expect(200),
@@ -91,9 +84,11 @@ describe('proposal review and audit HTTP lifecycle', () => {
     const contributorToken = contributorLogin.body.data.accessToken as string;
     const verifierToken = verifierLogin.body.data.accessToken as string;
     const villageSlug = `http-lifecycle-${suffix}`;
+    const unauthorizedSlug = `unauthorized-${suffix}`;
+    createdVillageSlugs.push(villageSlug, unauthorizedSlug);
     await api
       .post('/api/v1/villages')
-      .send({ slug: `unauthorized-${suffix}`, governorateId: '900001' })
+      .send({ slug: unauthorizedSlug, governorateId: '900001' })
       .expect(401);
     const proposal = await api
       .post('/api/v1/villages')
@@ -114,11 +109,13 @@ describe('proposal review and audit HTTP lifecycle', () => {
       .send({ decision: 'verified' })
       .expect(403);
 
+    const selfReviewSlug = `self-review-${suffix}`;
+    createdVillageSlugs.push(selfReviewSlug);
     const verifierOwned = await api
       .post('/api/v1/villages')
       .set('Authorization', `Bearer ${verifierToken}`)
       .send({
-        slug: `self-review-${suffix}`,
+        slug: selfReviewSlug,
         governorateId: '900001',
       })
       .expect(201);
