@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
+import { villageSlug } from '../../shared/validation/village-slug';
 
 export const populationParamsSchema = z.object({
-  slug: slugSchema,
+  slug: villageSlug,
 });
 
 export const populationListQuerySchema = z.object({
@@ -11,7 +11,7 @@ export const populationListQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-const reportDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const reportDate = z.iso.date();
 
 export const populationReportQuerySchema = z.object({
   from: reportDate,

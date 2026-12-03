@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
+import { villageFactIds } from '../../shared/db/village-lineage';
+
 import type {
   FindHistoryPageArgs,
   HistoryDatePrecision,
@@ -33,7 +35,7 @@ export class PrismaHistoryRepository implements HistoryRepository {
     args: FindHistoryPageArgs,
   ): Promise<{ items: HistoryEventSummary[]; totalItems: number }> {
     const where = {
-      villageId: BigInt(args.villageId),
+      villageId: { in: await villageFactIds(this.prisma, BigInt(args.villageId)) },
       status: { in: ['verified', 'superseded'] },
       deletedAt: null,
     };

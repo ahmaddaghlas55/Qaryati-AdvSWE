@@ -1,0 +1,178 @@
+{
+  "startedAt": "2026-12-03T15:13:31.345Z",
+  "finishedAt": "2026-12-03T15:13:53.788Z",
+  "status": 99,
+  "signal": null,
+  "stdout": "",
+  "stderr": "time=\"2026-12-03T15:13:53Z\" level=error msg=\"thresholds on metrics 'http_req_duration{route:search}' have been crossed\"",
+  "initialDataset": {
+    "villages": 16606,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 0,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  },
+  "finalDataset": {
+    "villages": 16606,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 0,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  },
+  "dbStats": [
+    {
+      "query": "WITH matches AS MATERIALIZED (\n          SELECT v.id, v.slug, v.municipality, v.updated_at, v.supersedes_id,\n                 g.slug AS governorate_slug,\n                 g.name_ar AS governorate_name_ar,\n                 g.name_en AS governorate_name_en\n          FROM villages v\n          INNER JOIN governorates g ON g.id = v.governorate_id\n          WHERE v.status = $1 AND v.deleted_at IS NULL\n             \n          AND (\n            lower(v.slug) LIKE lower($2)\n            OR lower(v.municipality) LIKE lower($3)\n            OR v.id IN (\n              SELECT vn_search.village_id FROM village_names vn_search WHERE \n      vn_search.deleted_at IS NULL\n      AND vn_search.status IN ('verified', 'superseded')\n      AND (lower(vn_search.value) LIKE lower($4) OR lower(vn_search.value_normalized) LIKE lower($5))\n    \n            )\n            OR (v.supersedes_id IS NOT NULL AND EXISTS (\n              SELECT 1 FROM village_names vn_search\n              WHERE vn_search.village_id <> v.id\n                AND vn_search.village_id = ANY(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n)\n                AND \n      vn_search.deleted_at IS NULL\n      AND vn_search.status IN ('verified', 'superseded')\n      AND (lower(vn_search.value) LIKE lower($6) OR lower(vn_search.value_normalized) LIKE lower($7))\n    \n            ))\n          )\n        \n        ), page AS MATERIALIZED (\n          SELECT v.* FROM matches v\n          ORDER BY v.slug ASC\n          OFFSET $8\n          LIMIT $9\n        )\n        SELECT v.*, names.name_ar, names.name_en, totals.total_items\n        FROM (SELECT COUNT(*)::bigint AS total_items FROM matches) totals\n        LEFT JOIN page v ON TRUE\n        LEFT JOIN LATERAL (\n  SELECT MAX(official_name.value) FILTER (WHERE official_name.language = 'ar') AS name_ar,\n         MAX(official_name.value) FILTER (WHERE official_name.language = 'en') AS name_en\n  FROM (\n    SELECT DISTINCT ON (vn.language) vn.language, vn.value\n    FROM village_names vn\n    WHERE vn.village_id = ANY(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n)\n      AND vn.is_current AND vn.type = 'official' AND vn.status = 'verified' AND vn.deleted_at IS NULL\n    ORDER BY vn.language, array_position(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n, vn.village_id), vn.id\n  ) official_name\n) names ON TRUE\n        ORDER BY v.slug ASC",
+      "calls": 280,
+      "total_exec_time": 81626.64007399997,
+      "mean_exec_time": 291.5237145500001,
+      "shared_blks_hit": 310905,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "WITH page AS MATERIALIZED (\n          SELECT v.id, v.slug, v.municipality, v.updated_at, v.supersedes_id,\n                 g.slug AS governorate_slug,\n                 g.name_ar AS governorate_name_ar,\n                 g.name_en AS governorate_name_en\n          FROM villages v\n          INNER JOIN governorates g ON g.id = v.governorate_id\n          WHERE v.status = $1\n            AND v.deleted_at IS NULL\n            AND g.slug = $2\n            ORDER BY v.updated_at DESC, v.slug ASC\n          OFFSET $3\n          LIMIT $4\n        )\n        SELECT\n          v.slug,\n          names.name_ar,\n          names.name_en,\n          v.governorate_slug,\n          v.governorate_name_ar,\n          v.governorate_name_en,\n          v.municipality,\n          v.updated_at\n        FROM page v\n        LEFT JOIN LATERAL (\n  SELECT MAX(official_name.value) FILTER (WHERE official_name.language = 'ar') AS name_ar,\n         MAX(official_name.value) FILTER (WHERE official_name.language = 'en') AS name_en\n  FROM (\n    SELECT DISTINCT ON (vn.language) vn.language, vn.value\n    FROM village_names vn\n    WHERE vn.village_id = ANY(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n)\n      AND vn.is_current AND vn.type = 'official' AND vn.status = 'verified' AND vn.deleted_at IS NULL\n    ORDER BY vn.language, array_position(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n, vn.village_id), vn.id\n  ) official_name\n) names ON TRUE\n        ORDER BY v.updated_at DESC, v.slug ASC",
+      "calls": 279,
+      "total_exec_time": 4495.392127999997,
+      "mean_exec_time": 16.11251658781362,
+      "shared_blks_hit": 95849,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT COUNT(*)::bigint AS total_items\n        FROM villages v\n        INNER JOIN governorates g ON g.id = v.governorate_id\n        WHERE v.status = $1\n          AND v.deleted_at IS NULL",
+      "calls": 279,
+      "total_exec_time": 3317.757650999998,
+      "mean_exec_time": 11.891604483870967,
+      "shared_blks_hit": 81234,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "WITH page AS MATERIALIZED (\n          SELECT v.id, v.slug, v.municipality, v.updated_at, v.supersedes_id,\n                 g.slug AS governorate_slug,\n                 g.name_ar AS governorate_name_ar,\n                 g.name_en AS governorate_name_en\n          FROM villages v\n          INNER JOIN governorates g ON g.id = v.governorate_id\n          WHERE v.status = $1\n            AND v.deleted_at IS NULL\n            \n            ORDER BY v.slug ASC\n          OFFSET $2\n          LIMIT $3\n        )\n        SELECT\n          v.slug,\n          names.name_ar,\n          names.name_en,\n          v.governorate_slug,\n          v.governorate_name_ar,\n          v.governorate_name_en,\n          v.municipality,\n          v.updated_at\n        FROM page v\n        LEFT JOIN LATERAL (\n  SELECT MAX(official_name.value) FILTER (WHERE official_name.language = 'ar') AS name_ar,\n         MAX(official_name.value) FILTER (WHERE official_name.language = 'en') AS name_en\n  FROM (\n    SELECT DISTINCT ON (vn.language) vn.language, vn.value\n    FROM village_names vn\n    WHERE vn.village_id = ANY(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n)\n      AND vn.is_current AND vn.type = 'official' AND vn.status = 'verified' AND vn.deleted_at IS NULL\n    ORDER BY vn.language, array_position(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n, vn.village_id), vn.id\n  ) official_name\n) names ON TRUE\n        ORDER BY v.slug ASC",
+      "calls": 279,
+      "total_exec_time": 2899.944349999999,
+      "mean_exec_time": 10.394065770609314,
+      "shared_blks_hit": 69146,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT COUNT(*)::bigint AS total_items\n        FROM villages v\n        INNER JOIN governorates g ON g.id = v.governorate_id\n        WHERE v.status = $1\n          AND v.deleted_at IS NULL\n          AND g.slug = $2",
+      "calls": 279,
+      "total_exec_time": 1022.3547820000002,
+      "mean_exec_time": 3.6643540573476696,
+      "shared_blks_hit": 78951,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT json_build_object($1, (SELECT count(*) FROM villages), $2, (SELECT count(*) FROM village_names), $3, (SELECT count(*) FROM villages v JOIN governorates g ON g.id=v.governorate_id WHERE v.status=$4 AND v.deleted_at IS NULL), $5, (SELECT json_object_agg(slug,n) FROM (SELECT g.slug,count(*) n FROM villages v JOIN governorates g ON g.id=v.governorate_id WHERE v.status=$6 AND v.deleted_at IS NULL GROUP BY g.slug ORDER BY g.slug) q), $7, (SELECT count(*) FROM villages WHERE slug LIKE $8 AND status=$9), $10, (SELECT count(*) FROM villages WHERE slug LIKE $11 AND status=$12), $13, (SELECT count(*) FROM audit_log WHERE action=$14), $15, (SELECT count(*) FROM audit_log a JOIN villages v ON a.entity_id=v.id WHERE a.action=$16 AND v.slug LIKE $17), $18, (SELECT json_object_agg(tgname,tgenabled) FROM pg_trigger WHERE tgrelid=$19::regclass AND NOT tgisinternal))",
+      "calls": 2,
+      "total_exec_time": 67.72662600000001,
+      "mean_exec_time": 33.863313000000005,
+      "shared_blks_hit": 3246,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT\n        v.slug,\n        names.name_ar,\n        names.name_en,\n        g.slug AS governorate_slug,\n        g.name_ar AS governorate_name_ar,\n        g.name_en AS governorate_name_en,\n        v.municipality,\n        v.overview,\n        v.elevation_m,\n        v.area_km2,\n        v.updated_at\n      FROM villages v\n      INNER JOIN governorates g ON g.id = v.governorate_id\n      LEFT JOIN LATERAL (\n  SELECT MAX(official_name.value) FILTER (WHERE official_name.language = 'ar') AS name_ar,\n         MAX(official_name.value) FILTER (WHERE official_name.language = 'en') AS name_en\n  FROM (\n    SELECT DISTINCT ON (vn.language) vn.language, vn.value\n    FROM village_names vn\n    WHERE vn.village_id = ANY(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n)\n      AND vn.is_current AND vn.type = 'official' AND vn.status = 'verified' AND vn.deleted_at IS NULL\n    ORDER BY vn.language, array_position(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n, vn.village_id), vn.id\n  ) official_name\n) names ON TRUE\n      WHERE v.slug = $1\n        AND v.status = $2\n        AND v.deleted_at IS NULL",
+      "calls": 280,
+      "total_exec_time": 62.650082,
+      "mean_exec_time": 0.22375029285714285,
+      "shared_blks_hit": 1979,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT vl.latitude, vl.longitude, vl.description, vl.origin\n        FROM villages v\n        JOIN village_locations vl ON vl.village_id = ANY(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n)\n        WHERE v.slug = $1\n          AND v.status = $2\n          AND v.deleted_at IS NULL\n          AND vl.status = 'verified'\n          AND vl.deleted_at IS NULL\n        ORDER BY array_position(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n, vl.village_id), vl.updated_at DESC, vl.id ASC\n        LIMIT 1",
+      "calls": 280,
+      "total_exec_time": 41.87501900000001,
+      "mean_exec_time": 0.1495536392857142,
+      "shared_blks_hit": 852,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT gr.place_name_ar, gr.place_name_en, gr.place_type, gr.relation,\n               CASE WHEN rv.status = 'verified' AND rv.deleted_at IS NULL THEN rv.slug\n               ELSE (SELECT slug FROM (\n    WITH RECURSIVE village_versions(id) AS (\n      SELECT id FROM villages WHERE id = rv.id\n      UNION\n      SELECT successor.id FROM villages successor\n      JOIN village_versions version ON successor.supersedes_id = version.id\n      WHERE successor.status IN ('verified', 'superseded')\n    )\n    SELECT v.id, v.slug FROM village_versions version\n    JOIN villages v ON v.id = version.id\n    WHERE v.status = 'verified' AND v.deleted_at IS NULL\n    ORDER BY v.id DESC LIMIT 1\n  ) active_nearby)\n               END AS related_village_slug\n        FROM villages v\n        JOIN geographic_relations gr ON gr.village_id = ANY(\n  CASE WHEN v.supersedes_id IS NULL THEN ARRAY[v.id]\n  ELSE ARRAY(\n    WITH RECURSIVE village_lineage(id, supersedes_id, deleted_at, path) AS (\n      SELECT id, supersedes_id, deleted_at, ARRAY[id] FROM villages WHERE id = v.id\n      UNION ALL\n      SELECT ancestor.id, ancestor.supersedes_id, ancestor.deleted_at, lineage.path || ancestor.id\n      FROM village_lineage lineage\n      JOIN villages ancestor ON ancestor.id = lineage.supersedes_id\n      WHERE ancestor.status = 'superseded'\n        AND NOT ancestor.id = ANY(lineage.path)\n    )\n    SELECT id FROM village_lineage WHERE deleted_at IS NULL ORDER BY cardinality(path)\n  ) END\n)\n        LEFT JOIN villages rv ON rv.id = gr.related_village_id\n        WHERE v.slug = $1\n          AND v.status = $2\n          AND v.deleted_at IS NULL\n          AND gr.status = 'verified'\n          AND gr.deleted_at IS NULL\n        ORDER BY gr.id ASC",
+      "calls": 280,
+      "total_exec_time": 12.151470000000007,
+      "mean_exec_time": 0.04339810714285711,
+      "shared_blks_hit": 280,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "COMMIT",
+      "calls": 838,
+      "total_exec_time": 2.048621,
+      "mean_exec_time": 0.002444655131264917,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "BEGIN",
+      "calls": 838,
+      "total_exec_time": 1.260842000000001,
+      "mean_exec_time": 0.0015045847255369918,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT $1",
+      "calls": 23,
+      "total_exec_time": 0.21302300000000002,
+      "mean_exec_time": 0.00926186956521739,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT pg_stat_statements_reset()",
+      "calls": 1,
+      "total_exec_time": 0.173118,
+      "mean_exec_time": 0.173118,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SET LOCAL jit = off",
+      "calls": 9,
+      "total_exec_time": 0.150916,
+      "mean_exec_time": 0.016768444444444447,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    }
+  ]
+}

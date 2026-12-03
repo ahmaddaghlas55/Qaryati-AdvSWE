@@ -66,6 +66,15 @@ audit, and role routes additionally enforce role policies.
 - Shared infrastructure contains logging, errors, request context, cache, Prisma,
   clocks, and transaction support.
 
+## Authorization boundaries
+
+Auth verifies the access token and loads the active account's current role.
+HTTP middleware rejects requests before the controller when route-level privileges
+are missing. Domain services also enforce operation-specific privileges, ownership
+and valid state transitions for callers outside HTTP. The shared actor and role
+definitions serve both layers. Public visibility and historical display rules
+belong to each read model.
+
 ## Persistence
 
 PostgreSQL is the source of truth. Prisma validates the schema and performs typed

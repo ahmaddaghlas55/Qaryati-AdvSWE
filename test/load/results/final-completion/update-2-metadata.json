@@ -1,0 +1,76 @@
+{
+  "revision": "bff59a5b6728bbb578a3c85542739f2be18b7625",
+  "workingTree": "M .gitignore\n M docs/api/openapi.yaml\n M package-lock.json\n M package.json\n M src/app.ts\n M src/config/env.ts\n M src/config/index.ts\n M src/modules/audit/audit.routes.ts\n M src/modules/auth/auth.crypto.ts\n M src/modules/auth/auth.repository.ts\n M src/modules/auth/auth.schemas.ts\n M src/modules/auth/auth.service.ts\n M src/modules/auth/authorization.policies.ts\n M src/modules/submissions/submissions.prisma-repository.ts\n M src/modules/submissions/submissions.routes.ts\n M src/modules/submissions/submissions.service.spec.ts\n M src/modules/submissions/submissions.service.ts\n M src/modules/verification/verification.prisma-repository.ts\n M src/modules/verification/verification.routes.ts\n M src/server.ts\n M src/shared/auth/auth-actor.ts\n M src/shared/auth/authorization.ts\n M src/shared/http/error-handler.ts\n M src/shared/logging/logger.ts\n M test/integration/review-audit.spec.ts\n M test/load/run-experiment.cjs",
+  "sourceAndScriptSha256": {
+    "test/load/villages.k6.js": "d67b4a29d8b2b304d8a7650260afe71bb6d275ba10e989ed7fa4963da75978ee",
+    "test/load/submissions.k6.js": "5c05316c967c63ea59548cb58e1bf13b800f08c60f4d796805d2b254eea643c7",
+    "test/load/summary.js": "38ce6a14ae54361a2bcf6d679ad8df70a85b1cdd674d814d918d31b82f19ebdc",
+    "test/load/server.ts": "81536054d4edb57af8015b4e02fe4d54907d48c7c82578b7cee9a434ebb94d16",
+    "test/load/dataset.sql": "6fbb2ffc44ae09ab2fb5006c88a2a5236355023342ba3752e030af7041f3c65e",
+    "test/load/profile.cjs": "b0a19e3b4234275778599bca910f96882271be55fa9e3c67ed29539b2ec53bb6",
+    "test/load/run-experiment.cjs": "cf380747b347a10de0cf12ca80dee76d7a1c4dcc78ccd8434cb445e5cda811f0",
+    "test/load/reporting-probe.k6.js": "0f577adc48193bffcac3a7a6bf3d128d896ad95d4dcc400c85c36435456436c2",
+    "src/modules/villages/villages.prisma-repository.ts": "36fe66db29d3b3e9f08c3234d74ae04215beb9a14cc728ff4b31ce882a51b28e",
+    "package-lock.json": "c56ef1a939a7e17ce4e6122bb93210dd97710f3c2271735a9499939d0925e4ba",
+    "test/integration/proposal-review-lifecycle.spec.ts": "b1e1f0d955968c41e0c740e75139dc15f0c0b54757c630b54ccbc0a9014f1d47",
+    "test/load/updates.k6.js": "2f1e28d6c220e3ce098ade6877826ff437fcc2112c8fe937ca92998d156bca65",
+    "src/modules/submissions/submissions.prisma-repository.ts": "d0ff367cff8fbd35fe3cbb279d0eec63e21acc216bbafa3c8dfbe55c72134776",
+    "src/modules/submissions/submissions.service.ts": "64321352174b670647f9e39d1e90acea75e57c51f277d0e869728de0d7126684",
+    "src/modules/auth/auth.prisma-repository.ts": "de661ce11d90a4533b20ea7de47062d9a1e0ff7d22585aa164cdd59f38de54c9"
+  },
+  "images": {
+    "postgres:17-alpine": "sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb",
+    "grafana/k6:1.0.0": "sha256:f21270290d702cbf0a7d6ba5d7ed100b63bcb233b558b885ed787547b3488279",
+    "qaryati-final-completion:validation": "sha256:b540728d07d2a2ed2fa6d83d11ddcfa272bffc0576c7d40e6310075508c4ff6c"
+  },
+  "windows": {
+    "version": "Windows 10 Pro",
+    "release": "10.0.19045",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "logicalCpus": 16,
+    "memoryBytes": 16869548032
+  },
+  "docker": "29.9.2 Docker Desktop CPUs=16 RAM=8174567424",
+  "node": "v22.23.4",
+  "database": {
+    "identity": "qaryati_test|qaryati_test|public|55434",
+    "isolation": "none|{\"/var/lib/postgresql/data\":\"\"}",
+    "version": "17.11",
+    "sharedBuffers": "128MB",
+    "workMem": "4MB"
+  },
+  "k6": "k6 v1.0.0 (commit/41b4984b75-dirty, go1.24.2, linux/amd64)",
+  "config": {
+    "measuredVus": 20,
+    "measuredDuration": "20s",
+    "warmupVus": 6,
+    "warmupIterationsPerVu": 5,
+    "logging": "silent",
+    "benchmarkRateLimitPerWindow": 100000,
+    "authRateLimitPerWindow": 10,
+    "rateLimitWindowMs": 60000,
+    "accessTtl": "15m",
+    "geocoding": "disabled via unreachable loopback"
+  },
+  "initialDataset": {
+    "villages": 16606,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 0,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  }
+}

@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
+import { villageSlug } from '../../shared/validation/village-slug';
 
 export const economyParamsSchema = z.object({
-  slug: slugSchema,
+  slug: villageSlug,
 });
 
 export const economyListQuerySchema = z.object({

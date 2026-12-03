@@ -8,7 +8,7 @@ Node.js 22, TypeScript, Express 5, PostgreSQL 17, Prisma, Zod, pino, Jasmine, Do
 
 ## Local development
 
-Prerequisites: Node.js 22 and Docker with Compose.
+Prerequisites: Node.js 22.13 or later in the Node 22 release line and Docker with Compose.
 
 ```sh
 cp .env.example .env
@@ -92,7 +92,7 @@ For k6 setup, read and authenticated-write commands, historical measurements, an
 The team decision register selects Node.js 22, matching Docker and CI. The
 older [rulebook](CONTRIBUTING.md) still specifies Node.js 20 and needs owner
 confirmation before that normative file is changed. Local checks in this
-workspace used Node.js 24.13.1, so a Node 22 runtime check remains outstanding.
+workspace used Node.js 24.13.1. The final checks also ran inside Node 22.23.4 delivery containers.
 
 The current API has no public registration endpoint. The isolated PostgreSQL
 suite passed 58 specs, including the authenticated proposal/review lifecycle.
@@ -102,3 +102,8 @@ claimed. The migration-gated Compose startup was smoke-tested with a separate
 project and ports, preserving the development volume. Node 22 remains the team
 decision, but local code checks used Node 24.13.1; the older rulebook's Node 20
 statement still needs Ahmad's confirmation before changing that normative file.
+
+For the final local checks, see the [validation evidence](docs/final-validation.md)
+and the [course requirements matrix](docs/final-requirements.md). The
+production-like Compose smoke test is reproducible with
+`node test/operations/compose-smoke.cjs`.

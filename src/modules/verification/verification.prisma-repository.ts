@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 
+import { assertVillageFactLineage } from '../../shared/db/village-lineage';
 import { UnitOfWork } from '../../shared/db/unit-of-work';
 import { ConflictError } from '../../shared/errors/app-error';
 import type {
@@ -12,6 +13,7 @@ import { REVIEW_RESOURCES } from './verification.schemas';
 
 interface ReviewAuditSnapshot {
   id: string;
+  villageId: string | null;
   status: string;
   createdBy: string;
   reviewedBy: string | null;
@@ -62,94 +64,110 @@ export class PrismaReviewRepository implements ReviewRepository {
     | { status: 'conflict' }
   > {
     const table = tableIdentifier(args.resource);
-    return this.unitOfWork.run(async (tx) => {
-      const before = await this.findAuditSnapshot(tx, table, args.id);
-      if (
-        !before
-        || before.status !== args.expectedStatus
-        || before.deletedAt !== null
-      ) {
-        return { status: 'conflict' };
-      }
-
-      const [record] = await tx.$queryRaw<ReviewResult[]>`
-        UPDATE ${table}
-        SET status = ${args.decision},
-            reviewed_by = ${BigInt(args.actorId)},
-            reviewed_at = ${args.reviewedAt},
-            review_note = ${args.note}
-        WHERE id = ${BigInt(args.id)}
-          AND status = ${args.expectedStatus}
-          AND deleted_at IS NULL
-        RETURNING id::text AS "id",
-                  status,
-                  reviewed_by::text AS "reviewedBy",
-                  reviewed_at AS "reviewedAt",
-                  review_note AS "reviewNote"
-      `;
-      if (!record) return { status: 'conflict' };
-
-      if (args.decision === 'verified' && before.supersedesId) {
-        const supersededBefore = await this.findAuditSnapshot(
-          tx,
-          table,
-          before.supersedesId,
-        );
+    try {
+      return await this.unitOfWork.run(async (tx) => {
+        const before = await this.findAuditSnapshot(tx, table, args.id, args.resource);
         if (
-          !supersededBefore
-          || supersededBefore.status !== 'verified'
-          || supersededBefore.deletedAt !== null
+          !before
+          || before.status !== args.expectedStatus
+          || before.deletedAt !== null
         ) {
-          throw new ConflictError('The fact being replaced is no longer verified');
+          return { status: 'conflict' };
         }
 
-        const updated = await tx.$executeRaw`
-            UPDATE ${table}
-            SET status = 'superseded'
-            WHERE id = ${BigInt(before.supersedesId)}
-              AND status = 'verified'
-              AND deleted_at IS NULL
-          `;
-        if (updated !== 1) {
-          throw new ConflictError('The fact being replaced is no longer verified');
+        // Partial unique indexes reserve the logical key for the current fact.
+        // Release it inside the same transaction before publishing the replacement.
+        if (args.decision === 'verified' && before.supersedesId) {
+          await this.supersedePreviousFact(tx, table, args, before.supersedesId, before.villageId);
         }
+
+        const [record] = await tx.$queryRaw<ReviewResult[]>`
+          UPDATE ${table}
+          SET status = ${args.decision},
+              reviewed_by = ${BigInt(args.actorId)},
+              reviewed_at = ${args.reviewedAt},
+              review_note = ${args.note}
+          WHERE id = ${BigInt(args.id)}
+            AND status = ${args.expectedStatus}
+            AND deleted_at IS NULL
+          RETURNING id::text AS "id",
+                    status,
+                    reviewed_by::text AS "reviewedBy",
+                    reviewed_at AS "reviewedAt",
+                    review_note AS "reviewNote"
+        `;
+        if (!record) throw new ConflictError('Proposal changed while it was being reviewed');
 
         await this.writeAudit(
           tx,
           args,
-          before.supersedesId,
-          'submission.superseded',
-          supersededBefore,
-          { ...supersededBefore, status: 'superseded' },
+          args.id,
+          `submission.${args.decision}`,
+          before,
+          {
+            ...before,
+            status: args.decision,
+            reviewedBy: args.actorId,
+            reviewedAt: args.reviewedAt.toISOString(),
+            reviewNote: args.note,
+          },
         );
+
+        return { status: 'updated', record };
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError
+        && error.code === 'P2010'
+        && error.meta?.code === '23505'
+      ) {
+        throw new ConflictError('A verified fact already uses this key');
       }
+      throw error;
+    }
+  }
 
-      await this.writeAudit(
-        tx,
-        args,
-        args.id,
-        `submission.${args.decision}`,
-        before,
-        {
-          ...before,
-          status: args.decision,
-          reviewedBy: args.actorId,
-          reviewedAt: args.reviewedAt.toISOString(),
-          reviewNote: args.note,
-        },
-      );
+  private async supersedePreviousFact(
+    tx: Prisma.TransactionClient,
+    table: Prisma.Sql,
+    args: ApplyReviewArgs,
+    previousId: string,
+    villageId: string | null,
+  ): Promise<void> {
+    const previous = await this.findAuditSnapshot(tx, table, previousId, args.resource);
+    if (previous?.villageId && villageId) {
+      await assertVillageFactLineage(tx, villageId, previous.villageId);
+    }
+    if (previous?.status === 'superseded' && args.expectedStatus === 'disputed') {
+      // A disputed fact can be re-verified after its own original promotion.
+      const earlierVerification = await tx.auditLog.findFirst({
+        where: { entityType: args.resource, entityId: BigInt(args.id), action: 'submission.verified' },
+        select: { id: true },
+      });
+      if (earlierVerification) return;
+    }
+    if (!previous || previous.status !== 'verified' || previous.deletedAt !== null) {
+      throw new ConflictError('The fact being replaced is no longer verified');
+    }
 
-      return { status: 'updated', record };
-    });
+    await tx.$executeRaw`
+      UPDATE ${table} SET status = 'superseded' WHERE id = ${BigInt(previousId)}
+    `;
+    await this.writeAudit(
+      tx, args, previousId, 'submission.superseded', previous,
+      { ...previous, status: 'superseded' },
+    );
   }
 
   private async findAuditSnapshot(
     tx: Prisma.TransactionClient,
     table: Prisma.Sql,
     id: string,
+    resource: ApplyReviewArgs['resource'],
   ): Promise<ReviewAuditSnapshot | null> {
+    const villageId = resource === 'villages' ? Prisma.sql`NULL::text` : Prisma.sql`village_id::text`;
     const [snapshot] = await tx.$queryRaw<ReviewAuditSnapshot[]>`
-      SELECT id::text AS "id",
+      SELECT id::text AS "id", ${villageId} AS "villageId",
              status,
              created_by::text AS "createdBy",
              reviewed_by::text AS "reviewedBy",

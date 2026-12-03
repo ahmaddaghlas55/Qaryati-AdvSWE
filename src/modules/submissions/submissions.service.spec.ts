@@ -1,4 +1,4 @@
-import { ConflictError, ForbiddenError, ValidationError } from '../../shared/errors/app-error';
+import { ConflictError, DomainRuleViolationError, ForbiddenError, ValidationError } from '../../shared/errors/app-error';
 import { FixedClock } from '../../shared/time/clock';
 import type {
   MutationContext,
@@ -499,6 +499,22 @@ describe('SubmissionsService', () => {
         'req-other',
       ),
     ).toBeRejectedWithError(ForbiddenError);
+  });
+
+  it('rejects IDs outside the PostgreSQL bigint range before accessing persistence', async () => {
+    await expectAsync(service.proposeVillage(
+      { slug: 'invalid-id', governorateId: '9223372036854775808' }, contributor, 'req-invalid-id',
+    )).toBeRejectedWithError(ValidationError);
+    expect(repository.records).toHaveSize(0);
+  });
+
+  it('rejects future reference dates when editing a pending population record', async () => {
+    const proposal = await service.proposePopulation(populationInput(), contributor, 'req-create');
+    await expectAsync(service.updateOwnPending(
+      'population', proposal.id, { ...populationInput(), referenceDate: '2099-01-01' },
+      contributor, 'req-update',
+    )).toBeRejectedWithError(DomainRuleViolationError);
+    expect(repository.audit.map((entry) => entry.action)).not.toContain('submission.updated');
   });
 
   it('does not turn a failed audit write into a successful submission', async () => {

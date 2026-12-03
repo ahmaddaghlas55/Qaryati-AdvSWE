@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const idSchema = z.string()
   .regex(/^[1-9]\d{0,18}$/)
-  .refine((id) => BigInt(id) <= 9223372036854775807n);
+  .refine((id) => id.length < 19 || id <= '9223372036854775807');
 
 export const auditListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

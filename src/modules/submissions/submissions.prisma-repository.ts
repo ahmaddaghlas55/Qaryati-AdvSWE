@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 
+import { assertVillageFactLineage, publishedVillageSuccessor, villageFactIds } from '../../shared/db/village-lineage';
 import { UnitOfWork } from '../../shared/db/unit-of-work';
 import {
   ConflictError,
@@ -40,8 +41,14 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
   ) {}
 
   async findVillageIdBySlug(slug: string): Promise<string | null> {
+    const current = await this.prisma.village.findFirst({
+      where: { slug, deletedAt: null, status: 'verified' },
+      select: { id: true },
+    });
+    if (current) return current.id.toString();
     const village = await this.prisma.village.findFirst({
-      where: { slug, deletedAt: null },
+      where: { slug, deletedAt: null, status: 'proposed' },
+      orderBy: { id: 'asc' },
       select: { id: true },
     });
     return village?.id.toString() ?? null;
@@ -58,40 +65,24 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
   ): Promise<SubmissionRecord> {
     try {
       return await this.unitOfWork.run(async (tx) => {
-        const populationConflicts = draft.kind === 'population'
-          ? await this.findPopulationConflicts(tx, draft.data)
+        await this.assertLinkedRevision(tx, draft, draft.data.supersedesId);
+        const normalized = await this.normalizePopulationVillage(tx, draft);
+        const populationConflicts = normalized.kind === 'population'
+          ? await this.findPopulationConflicts(tx, normalized.data)
           : [];
         const record = await this.createRecord(
           tx,
-          draft,
+          normalized,
           actorId,
           context,
           populationConflicts.length > 0,
         );
 
-        for (const previous of populationConflicts) {
-          if (previous.isConflict) continue;
-          const updated = await tx.populationRecord.update({
-            where: { id: previous.id },
-            data: { isConflict: true, updatedAt: context.occurredAt },
-          });
-          const before = this.toPopulationRecord(previous);
-          const after = this.toPopulationRecord(updated);
-          await this.writeAudit(
-            tx,
-            'population',
-            after.id,
-            'submission.conflict-flagged',
-            actorId,
-            context,
-            before,
-            after,
-          );
-        }
+        await this.flagPopulationConflicts(tx, populationConflicts, actorId, context);
 
         await this.writeAudit(
           tx,
-          draft.kind,
+          normalized.kind,
           record.id,
           'submission.created',
           actorId,
@@ -129,7 +120,15 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
           throw new ConflictError('The proposal is no longer editable');
         }
 
-        const updated = await this.updatePendingRecord(tx, draft, id, actorId, context);
+        await this.assertLinkedRevision(tx, draft, before.supersedesId);
+        const normalized = await this.normalizePopulationVillage(tx, draft);
+        const populationConflicts = normalized.kind === 'population'
+          ? await this.findPopulationConflicts(tx, normalized.data, BigInt(id))
+          : [];
+        const updated = await this.updatePendingRecord(
+          tx, normalized, id, actorId, context, Boolean(before.isConflict) || populationConflicts.length > 0,
+        );
+        await this.flagPopulationConflicts(tx, populationConflicts, actorId, context);
         await this.writeAudit(
           tx,
           draft.kind,
@@ -259,23 +258,102 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     }
   }
 
+  private async flagPopulationConflicts(
+    tx: Prisma.TransactionClient,
+    populationConflicts: Prisma.PopulationRecordGetPayload<object>[],
+    actorId: string,
+    context: MutationContext,
+  ): Promise<void> {
+    for (const previous of populationConflicts) {
+      if (previous.isConflict) continue;
+      const updated = await tx.populationRecord.update({
+        where: { id: previous.id },
+        data: { isConflict: true, updatedAt: context.occurredAt },
+      });
+      const before = this.toPopulationRecord(previous);
+      const after = this.toPopulationRecord(updated);
+      await this.writeAudit(
+        tx,
+        'population',
+        after.id,
+        'submission.conflict-flagged',
+        actorId,
+        context,
+        before,
+        after,
+      );
+    }
+  }
+
+  private async assertLinkedRevision(
+    tx: Prisma.TransactionClient,
+    draft: SubmissionDraft,
+    predecessorId: string | null,
+  ): Promise<void> {
+    if (!predecessorId || (draft.kind !== 'villageName' && draft.kind !== 'historicalEvent')) return;
+    const previous = await this.requireRecord(tx, draft.kind, predecessorId);
+    await assertVillageFactLineage(tx, draft.data.villageId, String(previous.data.villageId));
+  }
+
+  private async normalizePopulationVillage(
+    tx: Prisma.TransactionClient,
+    draft: SubmissionDraft,
+  ): Promise<SubmissionDraft> {
+    if (draft.kind !== 'population') return draft;
+    const requested = BigInt(draft.data.villageId);
+    const [active] = await tx.$queryRaw<{ id: bigint }[]>`
+      SELECT id FROM villages
+      WHERE id = ${requested} AND deleted_at IS NULL
+        AND (status = 'verified' OR (status = 'proposed' AND supersedes_id IS NULL))
+      FOR UPDATE
+    `;
+    if (active) return draft;
+
+    // Serialize edits on the current row even when an older client submits a predecessor ID.
+    const lockSuccessor = () => tx.$queryRaw<{ id: bigint }[]>`
+      SELECT destination.id
+      FROM villages origin
+      CROSS JOIN LATERAL (
+        ${publishedVillageSuccessor(Prisma.sql`CASE
+          WHEN origin.status = 'proposed' THEN COALESCE(origin.supersedes_id, origin.id)
+          ELSE origin.id END`)}
+      ) published
+      JOIN villages destination ON destination.id = published.id
+      WHERE origin.id = ${requested} AND destination.status = 'verified'
+        AND destination.deleted_at IS NULL
+      FOR UPDATE OF destination
+    `;
+    // A publisher can change the selected row while the lock is waiting.
+    // Resolve once more with a new READ COMMITTED statement snapshot.
+    const [resolved] = await lockSuccessor();
+    const successor = resolved ?? (await lockSuccessor())[0];
+    if (!successor) throw new NotFoundError('No active village was found for this population record');
+    return { ...draft, data: { ...draft.data, villageId: successor.id.toString() } };
+  }
+
   private async findPopulationConflicts(
     tx: Prisma.TransactionClient,
     data: PopulationSubmissionData,
+    excludedId?: bigint,
   ) {
-    const villageRows = await tx.$queryRaw<{ id: bigint }[]>`
-      SELECT id
-      FROM villages
-      WHERE id = ${BigInt(data.villageId)}
-      FOR UPDATE
-    `;
-    if (villageRows.length === 0) throw new NotFoundError('Village not found');
+    const villageIds = await villageFactIds(tx, BigInt(data.villageId));
+    const excludedIds = [
+      ...(excludedId === undefined ? [] : [excludedId]),
+      ...(data.supersedesId === null ? [] : [BigInt(data.supersedesId)]),
+    ];
+    if (data.supersedesId !== null && !await tx.populationRecord.findFirst({
+      where: { id: BigInt(data.supersedesId), villageId: { in: villageIds } },
+      select: { id: true },
+    })) {
+      throw new ConflictError('The population record being replaced belongs to a different village');
+    }
     const year = Number(data.referenceDate.slice(0, 4));
     const start = new Date(Date.UTC(year, 0, 1));
     const end = new Date(Date.UTC(year + 1, 0, 1));
     const existingFromSource = await tx.populationRecord.findFirst({
       where: {
-        villageId: BigInt(data.villageId),
+        id: { notIn: excludedIds },
+        villageId: { in: villageIds },
         referenceDate: { gte: start, lt: end },
         sourceId: BigInt(data.sourceId),
         status: { in: ['proposed', 'verified', 'disputed'] },
@@ -289,7 +367,8 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
 
     return tx.populationRecord.findMany({
       where: {
-        villageId: BigInt(data.villageId),
+        id: { notIn: excludedIds },
+        villageId: { in: villageIds },
         referenceDate: { gte: start, lt: end },
         value: { not: data.value },
         sourceId: { not: BigInt(data.sourceId) },
@@ -391,6 +470,7 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     id: string,
     actorId: string,
     context: MutationContext,
+    isConflict: boolean,
   ): Promise<SubmissionRecord> {
     const commonWhere = {
       id: BigInt(id),
@@ -445,6 +525,7 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
             referenceDate: toDate(draft.data.referenceDate),
             datePrecision: draft.data.datePrecision,
             sourceId: BigInt(draft.data.sourceId),
+            isConflict,
             updatedAt: context.occurredAt,
           },
         });

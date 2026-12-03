@@ -21,7 +21,7 @@ export const reviewParamsSchema = z.object({
   resource: z.enum(REVIEW_RESOURCES),
   id: z.string()
     .regex(/^[1-9]\d{0,18}$/)
-    .refine((id) => BigInt(id) <= 9223372036854775807n),
+    .refine((id) => id.length < 19 || id <= '9223372036854775807'),
 });
 
 export const reviewBodySchema = z.object({

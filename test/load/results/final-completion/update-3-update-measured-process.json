@@ -1,0 +1,160 @@
+{
+  "startedAt": "2026-12-03T14:22:59.751Z",
+  "finishedAt": "2026-12-03T14:23:20.640Z",
+  "status": 0,
+  "signal": null,
+  "stdout": "",
+  "stderr": "",
+  "initialDataset": {
+    "villages": 16612,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 6,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  },
+  "finalDataset": {
+    "villages": 16632,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 26,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  },
+  "dbStats": [
+    {
+      "query": "INSERT INTO \"public\".\"audit_log\" (\"occurred_at\",\"actor_id\",\"request_id\",\"entity_type\",\"entity_id\",\"action\",\"old_value\",\"new_value\") VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING \"public\".\"audit_log\".\"id\", \"public\".\"audit_log\".\"occurred_at\", \"public\".\"audit_log\".\"actor_id\", \"public\".\"audit_log\".\"request_id\", \"public\".\"audit_log\".\"entity_type\", \"public\".\"audit_log\".\"entity_id\", \"public\".\"audit_log\".\"action\", \"public\".\"audit_log\".\"old_value\", \"public\".\"audit_log\".\"new_value\"",
+      "calls": 3110,
+      "total_exec_time": 420.429104,
+      "mean_exec_time": 0.13518620707395504,
+      "shared_blks_hit": 34846,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT \"public\".\"villages\".\"id\", \"public\".\"villages\".\"slug\", \"public\".\"villages\".\"governorate_id\", \"public\".\"villages\".\"municipality\", \"public\".\"villages\".\"overview\", \"public\".\"villages\".\"elevation_m\", \"public\".\"villages\".\"area_km2\", \"public\".\"villages\".\"status\", \"public\".\"villages\".\"supersedes_id\", \"public\".\"villages\".\"source_id\", \"public\".\"villages\".\"created_by\", \"public\".\"villages\".\"reviewed_by\", \"public\".\"villages\".\"reviewed_at\", \"public\".\"villages\".\"review_note\", \"public\".\"villages\".\"created_at\", \"public\".\"villages\".\"updated_at\", \"public\".\"villages\".\"deleted_at\" FROM \"public\".\"villages\" WHERE (\"public\".\"villages\".\"id\" = $1 AND 1=1) LIMIT $2 OFFSET $3",
+      "calls": 9270,
+      "total_exec_time": 394.59570200000053,
+      "mean_exec_time": 0.04256695814455233,
+      "shared_blks_hit": 27838,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "UPDATE \"public\".\"villages\" SET \"slug\" = $1, \"governorate_id\" = $2, \"municipality\" = $3, \"overview\" = $4, \"elevation_m\" = $5, \"area_km2\" = $6, \"source_id\" = $7, \"updated_at\" = $8 WHERE (\"public\".\"villages\".\"id\" = $9 AND \"public\".\"villages\".\"status\" = $10 AND \"public\".\"villages\".\"created_by\" = $11 AND \"public\".\"villages\".\"deleted_at\" IS NULL)",
+      "calls": 3090,
+      "total_exec_time": 381.75027200000005,
+      "mean_exec_time": 0.12354377734627817,
+      "shared_blks_hit": 19071,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT \"public\".\"app_users\".\"id\", \"public\".\"app_users\".\"email\", \"public\".\"app_users\".\"password_hash\", \"public\".\"app_users\".\"role\", \"public\".\"app_users\".\"is_active\", \"public\".\"app_users\".\"created_at\" FROM \"public\".\"app_users\" WHERE (\"public\".\"app_users\".\"id\" = $1 AND 1=1) LIMIT $2 OFFSET $3",
+      "calls": 3110,
+      "total_exec_time": 55.92035399999986,
+      "mean_exec_time": 0.017980821221864993,
+      "shared_blks_hit": 3110,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT json_build_object($1, (SELECT count(*) FROM villages), $2, (SELECT count(*) FROM village_names), $3, (SELECT count(*) FROM villages v JOIN governorates g ON g.id=v.governorate_id WHERE v.status=$4 AND v.deleted_at IS NULL), $5, (SELECT json_object_agg(slug,n) FROM (SELECT g.slug,count(*) n FROM villages v JOIN governorates g ON g.id=v.governorate_id WHERE v.status=$6 AND v.deleted_at IS NULL GROUP BY g.slug ORDER BY g.slug) q), $7, (SELECT count(*) FROM villages WHERE slug LIKE $8 AND status=$9), $10, (SELECT count(*) FROM villages WHERE slug LIKE $11 AND status=$12), $13, (SELECT count(*) FROM audit_log WHERE action=$14), $15, (SELECT count(*) FROM audit_log a JOIN villages v ON a.entity_id=v.id WHERE a.action=$16 AND v.slug LIKE $17), $18, (SELECT json_object_agg(tgname,tgenabled) FROM pg_trigger WHERE tgrelid=$19::regclass AND NOT tgisinternal))",
+      "calls": 2,
+      "total_exec_time": 20.06609,
+      "mean_exec_time": 10.033045,
+      "shared_blks_hit": 3366,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "INSERT INTO \"public\".\"villages\" (\"slug\",\"governorate_id\",\"municipality\",\"overview\",\"elevation_m\",\"area_km2\",\"status\",\"supersedes_id\",\"source_id\",\"created_by\",\"reviewed_by\",\"reviewed_at\",\"review_note\",\"created_at\",\"updated_at\") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING \"public\".\"villages\".\"id\", \"public\".\"villages\".\"slug\", \"public\".\"villages\".\"governorate_id\", \"public\".\"villages\".\"municipality\", \"public\".\"villages\".\"overview\", \"public\".\"villages\".\"elevation_m\", \"public\".\"villages\".\"area_km2\", \"public\".\"villages\".\"status\", \"public\".\"villages\".\"supersedes_id\", \"public\".\"villages\".\"source_id\", \"public\".\"villages\".\"created_by\", \"public\".\"villages\".\"reviewed_by\", \"public\".\"villages\".\"reviewed_at\", \"public\".\"villages\".\"review_note\", \"public\".\"villages\".\"created_at\", \"public\".\"villages\".\"updated_at\", \"public\".\"villages\".\"deleted_at\"",
+      "calls": 20,
+      "total_exec_time": 4.64025,
+      "mean_exec_time": 0.23201249999999998,
+      "shared_blks_hit": 529,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "COMMIT",
+      "calls": 3110,
+      "total_exec_time": 4.287923000000012,
+      "mean_exec_time": 0.001378753376205789,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "BEGIN",
+      "calls": 3110,
+      "total_exec_time": 3.2188020000000024,
+      "mean_exec_time": 0.0010349845659163985,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "INSERT INTO \"public\".\"refresh_tokens\" (\"user_id\",\"token_hash\",\"expires_at\") VALUES ($1,$2,$3) RETURNING \"public\".\"refresh_tokens\".\"id\", \"public\".\"refresh_tokens\".\"user_id\", \"public\".\"refresh_tokens\".\"token_hash\", \"public\".\"refresh_tokens\".\"expires_at\", \"public\".\"refresh_tokens\".\"revoked_at\", \"public\".\"refresh_tokens\".\"replaced_by\"",
+      "calls": 1,
+      "total_exec_time": 0.638162,
+      "mean_exec_time": 0.638162,
+      "shared_blks_hit": 30,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT $1",
+      "calls": 17,
+      "total_exec_time": 0.172319,
+      "mean_exec_time": 0.010136411764705882,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT pg_stat_statements_reset()",
+      "calls": 1,
+      "total_exec_time": 0.059606,
+      "mean_exec_time": 0.059606,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT \"public\".\"app_users\".\"id\", \"public\".\"app_users\".\"email\", \"public\".\"app_users\".\"password_hash\", \"public\".\"app_users\".\"role\", \"public\".\"app_users\".\"is_active\", \"public\".\"app_users\".\"created_at\" FROM \"public\".\"app_users\" WHERE (\"public\".\"app_users\".\"email\" = $1 AND $4=$5) LIMIT $2 OFFSET $3",
+      "calls": 1,
+      "total_exec_time": 0.027103000000000002,
+      "mean_exec_time": 0.027103000000000002,
+      "shared_blks_hit": 1,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    }
+  ]
+}

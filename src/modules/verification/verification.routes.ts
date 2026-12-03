@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 
+import { REVIEWER_ROLES } from '../../shared/auth/auth-actor';
 import { requireRole } from '../auth/auth.middleware';
 import { VerificationController } from './verification.controller';
 
@@ -12,7 +13,7 @@ export function createVerificationRouter(
   router.post(
     '/:resource/:id/review',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.review,
   );
 

@@ -1,8 +1,8 @@
-import { envSchema, type Environment } from './env';
+import { envSchema } from './env';
 
 const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {
-  throw new Error(`Invalid environment configuration: ${parsed.error.message}`);
+  throw new Error(`Invalid environment configuration: ${[...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))].join(', ')}`);
 }
 
 export const config = Object.freeze({

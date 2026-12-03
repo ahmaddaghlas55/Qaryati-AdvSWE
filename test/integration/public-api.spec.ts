@@ -69,7 +69,8 @@ describe('Public API against PostgreSQL', () => {
       await import('../../src/shared/db/prisma'));
     await seedPublicApiFixtures();
     const { createApp } = await import('../../src/app');
-    api = request(createApp());
+    const { createContainer } = await import('../../src/container');
+    api = request(createApp(createContainer()));
   }, 30_000);
 
   afterAll(async () => {

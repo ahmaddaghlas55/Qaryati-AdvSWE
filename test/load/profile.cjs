@@ -21,13 +21,21 @@ async function main() {
       const result = await new PrismaVillageRepository(prisma).findPage({
         status: 'verified', sort: 'slug', order: 'asc', take: 20, ...criteria,
       });
+      const combined = route === 'search' && queries.length === 1;
+      if (!combined && queries.length !== 2) {
+        throw new Error('Expected a combined search query or separate count and page SQL for ' + route);
+      }
       const [count, page] = queries;
-      if (queries.length !== 2) throw new Error('Expected count and page SQL for ' + route);
+      const statements = combined ? { combined: count } : { count, page };
       findings[route] = { criteria, totalItems: result.totalItems, returned: result.items.length };
-      for (const [kind, { query, params }] of Object.entries({ count, page })) {
-        const [row] = await prisma.$queryRawUnsafe(
+      for (const [kind, { query, params }] of Object.entries(statements)) {
+        const explain = (client) => client.$queryRawUnsafe(
           'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' + query, ...params,
         );
+        const [row] = combined ? await prisma.$transaction(async (transaction) => {
+          await transaction.$executeRaw`SET LOCAL jit = off`;
+          return explain(transaction);
+        }) : await explain(prisma);
         findings[route][kind] = { query: query.trim(), params, plan: row['QUERY PLAN'][0] };
       }
     }

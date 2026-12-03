@@ -1,7 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import bcrypt from 'bcrypt';
-import jwt, { type JwtPayload } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
+
+import { parseTokenTtlMs } from '../../config/token-ttl';
+
+export { parseTokenTtlMs } from '../../config/token-ttl';
 
 export interface AuthCrypto {
   hashPassword(password: string): Promise<string>;
@@ -39,23 +43,4 @@ export function createAuthCrypto(jwtSecret: string, accessTtl = '15m'): AuthCryp
     createRefreshToken: () => randomBytes(32).toString('base64url'),
     hashRefreshToken: (token) => createHash('sha256').update(token).digest('hex'),
   };
-}
-
-export function parseTokenTtlMs(value: string): number {
-  const match = /^([1-9]\d*)(s|m|h|d)$/.exec(value);
-  if (!match) throw new Error('Invalid token TTL configuration');
-
-  const unitsInMs: Record<string, number> = {
-    s: 1000,
-    m: 60_000,
-    h: 3_600_000,
-    d: 86_400_000,
-  };
-  const unitMultiplier = unitsInMs[match[2]!];
-  if (unitMultiplier === undefined) throw new Error('Invalid token TTL configuration');
-  const durationMs = Number(match[1]) * unitMultiplier;
-  if (!Number.isSafeInteger(durationMs)) {
-    throw new Error('Invalid token TTL configuration');
-  }
-  return durationMs;
 }

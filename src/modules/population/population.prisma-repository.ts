@@ -1,5 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 
+import { villageFactIds } from '../../shared/db/village-lineage';
+
 import type {
   FindPopulationPageArgs,
   PopulationDatePrecision,
@@ -31,7 +33,7 @@ export class PrismaPopulationRepository implements PopulationRepository {
     args: FindPopulationPageArgs,
   ): Promise<{ items: PopulationRecordSummary[]; totalItems: number }> {
     const where = {
-      villageId: BigInt(args.villageId),
+      villageId: { in: await villageFactIds(this.prisma, BigInt(args.villageId)) },
       status: 'verified',
       deletedAt: null,
     };
@@ -67,10 +69,11 @@ export class PrismaPopulationRepository implements PopulationRepository {
   }
 
   async findReport(args: PopulationReportArgs): Promise<PopulationReport> {
+    const villageIds = await villageFactIds(this.prisma, BigInt(args.villageId));
     const rows = await this.prisma.$queryRaw<PopulationReportRow[]>(Prisma.sql`
       SELECT reference_date, value, is_conflict, source_id
       FROM population_records
-      WHERE village_id = ${BigInt(args.villageId)}
+      WHERE village_id = ANY(${villageIds}::bigint[])
         AND status = 'verified'
         AND deleted_at IS NULL
         AND reference_date >= ${new Date(`${args.from}T00:00:00.000Z`)}

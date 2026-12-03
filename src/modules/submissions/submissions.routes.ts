@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 
+import { REVIEWER_ROLES } from '../../shared/auth/auth-actor';
 import { requireRole } from '../auth/auth.middleware';
 import { SubmissionsController } from './submissions.controller';
 
@@ -36,49 +37,49 @@ export function createSubmissionsRouter(
   router.delete(
     '/submissions/villages/:id',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.remove('village'),
   );
   router.post(
     '/submissions/villages/:id/restore',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.restore('village'),
   );
   router.delete(
     '/submissions/village-names/:id',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.remove('villageName'),
   );
   router.post(
     '/submissions/village-names/:id/restore',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.restore('villageName'),
   );
   router.delete(
     '/submissions/population-records/:id',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.remove('population'),
   );
   router.post(
     '/submissions/population-records/:id/restore',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.restore('population'),
   );
   router.delete(
     '/submissions/historical-events/:id',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.remove('historicalEvent'),
   );
   router.post(
     '/submissions/historical-events/:id/restore',
     authenticate,
-    requireRole('verifier', 'admin'),
+    requireRole(...REVIEWER_ROLES),
     controller.restore('historicalEvent'),
   );
 

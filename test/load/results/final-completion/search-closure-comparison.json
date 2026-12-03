@@ -1,0 +1,195 @@
+{
+  "runs": [
+    {
+      "run": 10,
+      "label": "reference before restart",
+      "requests": 1116,
+      "avgMs": 115.47381097132622,
+      "p95Ms": 386.42400875,
+      "rps": 52.65545928334657,
+      "routeP95Ms": {
+        "list": 174.26964159999994,
+        "detail": 116.34184579999977,
+        "filter": 123.36408249999995,
+        "search": 595.9992406999997
+      },
+      "httpErrorRate": 0,
+      "failedChecks": 0,
+      "k6Exit": 99,
+      "combinedSqlMs": 280.252,
+      "nameScan": {
+        "timeMs": 122.303,
+        "bufferHits": 745,
+        "rows": 15600
+      }
+    },
+    {
+      "run": 11,
+      "label": "explicit fold",
+      "requests": 1064,
+      "avgMs": 138.14229314285726,
+      "p95Ms": 563.8667683999998,
+      "rps": 49.622620588376265,
+      "routeP95Ms": {
+        "list": 160.4565975,
+        "detail": 141.35526675,
+        "filter": 146.42975425,
+        "search": 708.0312642499999
+      },
+      "httpErrorRate": 0,
+      "failedChecks": 0,
+      "k6Exit": 99,
+      "combinedSqlMs": 142.083,
+      "nameScan": {
+        "timeMs": 55.766,
+        "bufferHits": 745,
+        "rows": 15600
+      }
+    },
+    {
+      "run": 12,
+      "label": "explicit fold",
+      "requests": 1060,
+      "avgMs": 137.18468492547137,
+      "p95Ms": 472.84806089999995,
+      "rps": 49.47366361774024,
+      "routeP95Ms": {
+        "list": 168.7867532,
+        "detail": 147.61043019999997,
+        "filter": 136.6225714,
+        "search": 582.4404807999999
+      },
+      "httpErrorRate": 0,
+      "failedChecks": 0,
+      "k6Exit": 99,
+      "combinedSqlMs": 186.98,
+      "nameScan": {
+        "timeMs": 70.507,
+        "bufferHits": 745,
+        "rows": 15600
+      }
+    },
+    {
+      "run": 13,
+      "label": "explicit fold",
+      "requests": 1116,
+      "avgMs": 122.83524867114677,
+      "p95Ms": 432.85629525,
+      "rps": 51.9950920261602,
+      "routeP95Ms": {
+        "list": 165.4167697999995,
+        "detail": 104.37799159999997,
+        "filter": 108.72771919999984,
+        "search": 711.9627449
+      },
+      "httpErrorRate": 0,
+      "failedChecks": 0,
+      "k6Exit": 99,
+      "combinedSqlMs": 155.175,
+      "nameScan": {
+        "timeMs": 69.453,
+        "bufferHits": 745,
+        "rows": 15600
+      }
+    },
+    {
+      "run": 14,
+      "label": "stored fold",
+      "requests": 1492,
+      "avgMs": 26.847761813672914,
+      "p95Ms": 80.94894000000001,
+      "rps": 70.69589933682651,
+      "routeP95Ms": {
+        "list": 28.976195999999984,
+        "detail": 29.416532199999974,
+        "filter": 34.38157659999998,
+        "search": 110.9551618
+      },
+      "httpErrorRate": 0,
+      "failedChecks": 0,
+      "k6Exit": 0,
+      "combinedSqlMs": 29.049,
+      "nameScan": {
+        "timeMs": 7.437,
+        "bufferHits": 1004,
+        "rows": 15600
+      }
+    },
+    {
+      "run": 15,
+      "label": "stored fold",
+      "requests": 1492,
+      "avgMs": 26.824128283512053,
+      "p95Ms": 78.23907215,
+      "rps": 70.67709997822658,
+      "routeP95Ms": {
+        "list": 22.37664039999999,
+        "detail": 21.810787799999996,
+        "filter": 22.2013766,
+        "search": 91.03314519999999
+      },
+      "httpErrorRate": 0,
+      "failedChecks": 0,
+      "k6Exit": 0,
+      "combinedSqlMs": 30.401,
+      "nameScan": {
+        "timeMs": 8.218,
+        "bufferHits": 1004,
+        "rows": 15600
+      }
+    },
+    {
+      "run": 16,
+      "label": "stored fold",
+      "requests": 1452,
+      "avgMs": 28.400420486914594,
+      "p95Ms": 81.25915115000001,
+      "rps": 68.79107581582888,
+      "routeP95Ms": {
+        "list": 27.4945216,
+        "detail": 25.412046099999984,
+        "filter": 28.65309319999999,
+        "search": 97.5593316
+      },
+      "httpErrorRate": 0,
+      "failedChecks": 0,
+      "k6Exit": 0,
+      "combinedSqlMs": 29.962,
+      "nameScan": {
+        "timeMs": 8.065,
+        "bufferHits": 1004,
+        "rows": 15600
+      }
+    },
+    {
+      "run": 17,
+      "label": "contemporary reference",
+      "requests": 1448,
+      "avgMs": 28.894457164364574,
+      "p95Ms": 91.71771459999998,
+      "rps": 68.48528414865773,
+      "routeP95Ms": {
+        "list": 30.7101149,
+        "detail": 30.138717949999982,
+        "filter": 30.804099349999998,
+        "search": 127.85722119999998
+      },
+      "httpErrorRate": 0,
+      "failedChecks": 0,
+      "k6Exit": 0,
+      "combinedSqlMs": 55.354,
+      "nameScan": {
+        "timeMs": 25.265,
+        "bufferHits": 745,
+        "rows": 15600
+      }
+    }
+  ],
+  "settings": {
+    "warmupVus": 6,
+    "warmupIterationsPerVu": 5,
+    "measuredVus": 20,
+    "durationSeconds": 20,
+    "searchP95ThresholdMs": 500
+  }
+}

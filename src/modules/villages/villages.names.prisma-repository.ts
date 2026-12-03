@@ -1,6 +1,8 @@
 
 import { Prisma, PrismaClient } from '@prisma/client';
 
+import { villageFactIds } from '../../shared/db/village-lineage';
+
 import {
   VillageNameItem,
   VillageNamesRepository,
@@ -29,6 +31,7 @@ export class PrismaVillageNamesRepository implements VillageNamesRepository {
       return null;
     }
 
+    const ids = await villageFactIds(this.prisma, village.id);
     const rows = await this.prisma.$queryRaw<VillageNameRow[]>(Prisma.sql`
       SELECT
         vn.id,
@@ -40,14 +43,22 @@ export class PrismaVillageNamesRepository implements VillageNamesRepository {
         vn.valid_to,
         vn.meaning_or_origin
       FROM village_names vn
-      WHERE vn.village_id = ${village.id}
+      WHERE vn.village_id = ANY(${ids}::bigint[])
         AND vn.is_current = TRUE
         AND vn.status = 'verified'
         AND vn.deleted_at IS NULL
-      ORDER BY vn.language ASC, vn.type ASC, vn.id ASC
+      ORDER BY vn.language ASC, vn.type ASC,
+        CASE WHEN vn.type = 'official' THEN array_position(${ids}::bigint[], vn.village_id) END,
+        vn.id ASC
     `);
 
-    return rows.map((row) => this.toItem(row));
+    const officialLanguages = new Set<string>();
+    return rows.filter((row) => {
+      if (row.type !== 'official') return true;
+      if (officialLanguages.has(row.language)) return false;
+      officialLanguages.add(row.language);
+      return true;
+    }).map((row) => this.toItem(row));
   }
 
   async findHistoryByVillageSlug(
@@ -59,6 +70,7 @@ export class PrismaVillageNamesRepository implements VillageNamesRepository {
       return null;
     }
 
+    const ids = await villageFactIds(this.prisma, village.id);
     const rows = await this.prisma.$queryRaw<VillageNameRow[]>(Prisma.sql`
       SELECT
         vn.id,
@@ -70,7 +82,7 @@ export class PrismaVillageNamesRepository implements VillageNamesRepository {
         vn.valid_to,
         vn.meaning_or_origin
       FROM village_names vn
-      WHERE vn.village_id = ${village.id}
+      WHERE vn.village_id = ANY(${ids}::bigint[])
         AND vn.deleted_at IS NULL
         AND vn.status IN ('verified', 'superseded')
       ORDER BY vn.valid_from DESC NULLS LAST, vn.id DESC

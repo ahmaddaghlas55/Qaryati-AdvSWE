@@ -1,7 +1,8 @@
 import { ConflictError, ForbiddenError, NotFoundError, UnauthenticatedError, ValidationError } from '../../shared/errors/app-error';
 import type { Clock } from '../../shared/time/clock';
 import { parseTokenTtlMs, type AuthCrypto } from './auth.crypto';
-import { AUTH_ROLES, type AuthActor, type AuthRepository, type AuthRole, type AuthUser, type UserRoleRecord } from './auth.repository';
+import { isDomainRole } from '../../shared/auth/auth-actor';
+import type { AuthActor, AuthRepository, AuthRole, AuthUser, UserRoleRecord } from './auth.repository';
 import { adminBootstrapCredentialsSchema, userRoleBodySchema } from './auth.schemas';
 import { canManageRoles } from './authorization.policies';
 
@@ -33,7 +34,7 @@ export class AuthService {
 
   async login(email: string, password: string): Promise<AuthSession> {
     const user = await this.repository.findUserByEmail(email);
-    if (!user || !user.isActive || !this.isAuthRole(user.role)) {
+    if (!user || !user.isActive || !isDomainRole(user.role)) {
       throw new UnauthenticatedError(ACCESS_TOKEN_ERROR);
     }
 
@@ -57,7 +58,7 @@ export class AuthService {
       },
     );
 
-    if (rotation.status !== 'rotated' || !rotation.user.isActive || !this.isAuthRole(rotation.user.role)) {
+    if (rotation.status !== 'rotated' || !rotation.user.isActive || !isDomainRole(rotation.user.role)) {
       throw new UnauthenticatedError('Invalid refresh token');
     }
 
@@ -80,14 +81,14 @@ export class AuthService {
     if (!userId) return null;
 
     const user = await this.repository.findUserById(userId);
-    if (!user || !user.isActive || !this.isAuthRole(user.role)) return null;
+    if (!user || !user.isActive || !isDomainRole(user.role)) return null;
 
     return { userId: user.id, role: user.role };
   }
 
   async getCurrentUser(userId: string): Promise<PublicAuthUser> {
     const user = await this.repository.findUserById(userId);
-    if (!user || !user.isActive || !this.isAuthRole(user.role)) {
+    if (!user || !user.isActive || !isDomainRole(user.role)) {
       throw new UnauthenticatedError();
     }
     return this.toPublicUser(user);
@@ -170,7 +171,4 @@ export class AuthService {
     return { id: user.id, email: user.email, role: user.role as AuthRole };
   }
 
-  private isAuthRole(role: string): role is AuthRole {
-    return AUTH_ROLES.includes(role as AuthRole);
-  }
 }

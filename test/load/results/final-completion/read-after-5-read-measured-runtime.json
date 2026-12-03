@@ -1,0 +1,176 @@
+{
+  "scenario": "public_village_reads_with_search",
+  "totalHttpRequests": 162,
+  "workload": {
+    "requests": 160,
+    "requestsPerSecond": 5.143199882335853,
+    "latencyMs": {
+      "avg": 2968.99347175,
+      "med": 205.0847775,
+      "p(90)": 13726.339099999997,
+      "p(95)": 15508.6086879,
+      "p(99)": 16466.61213357,
+      "max": 16829.662337
+    },
+    "httpErrorRate": 0.01875,
+    "failedRequests": 3,
+    "successfulRequests": 157,
+    "thresholds": {
+      "requests": {
+        "count>0": {
+          "ok": true
+        }
+      },
+      "latency": {
+        "p(95)<500": {
+          "ok": false
+        }
+      },
+      "httpFailures": {
+        "rate<0.01": {
+          "ok": false
+        }
+      }
+    }
+  },
+  "routes": {
+    "list": {
+      "requests": 40,
+      "requestsPerSecond": 1.2857999705839633,
+      "latencyMs": {
+        "p(99)": 4776.90321636,
+        "max": 4812.16377,
+        "avg": 596.5161349749999,
+        "med": 216.783132,
+        "p(90)": 1189.0466077000003,
+        "p(95)": 1522.4976165999906
+      },
+      "httpErrorRate": 0,
+      "failedRequests": 0,
+      "successfulRequests": 40,
+      "thresholds": {
+        "requests": {
+          "count>0": {
+            "ok": true
+          }
+        },
+        "latency": {
+          "p(95)<500": {
+            "ok": false
+          }
+        },
+        "httpFailures": {
+          "rate<0.01": {
+            "ok": true
+          }
+        }
+      }
+    },
+    "detail": {
+      "requests": 40,
+      "requestsPerSecond": 1.2857999705839633,
+      "latencyMs": {
+        "p(90)": 334.42084220000004,
+        "p(95)": 393.49316925,
+        "p(99)": 411.0176216,
+        "max": 412.383386,
+        "avg": 165.31588435000003,
+        "med": 130.54006750000002
+      },
+      "httpErrorRate": 0,
+      "failedRequests": 0,
+      "successfulRequests": 40,
+      "thresholds": {
+        "requests": {
+          "count>0": {
+            "ok": true
+          }
+        },
+        "latency": {
+          "p(95)<500": {
+            "ok": true
+          }
+        },
+        "httpFailures": {
+          "rate<0.01": {
+            "ok": true
+          }
+        }
+      }
+    },
+    "filter": {
+      "requests": 40,
+      "requestsPerSecond": 1.2857999705839633,
+      "latencyMs": {
+        "med": 147.194603,
+        "p(90)": 245.24428160000002,
+        "p(95)": 297.2800594499997,
+        "p(99)": 390.33598098,
+        "max": 396.47685,
+        "avg": 162.34254192499998
+      },
+      "httpErrorRate": 0,
+      "failedRequests": 0,
+      "successfulRequests": 40,
+      "thresholds": {
+        "requests": {
+          "count>0": {
+            "ok": true
+          }
+        },
+        "latency": {
+          "p(95)<500": {
+            "ok": true
+          }
+        },
+        "httpFailures": {
+          "rate<0.01": {
+            "ok": true
+          }
+        }
+      }
+    },
+    "search": {
+      "requests": 40,
+      "requestsPerSecond": 1.2857999705839633,
+      "latencyMs": {
+        "avg": 10951.799325750002,
+        "med": 9756.2189585,
+        "p(90)": 16158.2212873,
+        "p(95)": 16366.39516185,
+        "p(99)": 16752.12810542,
+        "max": 16829.662337
+      },
+      "httpErrorRate": 0.075,
+      "failedRequests": 3,
+      "successfulRequests": 37,
+      "thresholds": {
+        "requests": {
+          "count>0": {
+            "ok": true
+          }
+        },
+        "latency": {
+          "p(95)<500": {
+            "ok": false
+          }
+        },
+        "httpFailures": {
+          "rate<0.01": {
+            "ok": false
+          }
+        }
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "returns HTTP 200",
+      "path": "::returns HTTP 200",
+      "id": "3ac61b617c259842ec196bf588f07e18",
+      "passes": 157,
+      "fails": 3
+    }
+  ],
+  "durationMs": 31109.037887
+}
