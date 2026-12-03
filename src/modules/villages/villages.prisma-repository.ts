@@ -1,5 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 
+import { officialVillageNamesForRow, publishedVillageSuccessor, villageFactIdsForRow } from '../../shared/db/village-lineage';
+
 import {
   VillageDetail,
   VillagePageQuery,
@@ -24,6 +26,8 @@ interface VillageRow {
 interface CountRow {
   total_items: bigint;
 }
+
+type SearchPageRow = CountRow & (VillageRow | { slug: null });
 
 interface LocationRow {
   latitude: Prisma.Decimal;
@@ -65,26 +69,35 @@ export class PrismaVillageRepository implements VillageRepository {
     const governorateFilter = query.governorateSlug
       ? Prisma.sql`AND g.slug = ${query.governorateSlug}`
       : Prisma.empty;
+    // PostgreSQL 17 implements UTF-8 ILIKE by folding both operands.
+    // Stored name folds preserve those semantics while moving name folding to writes.
+    const searchPattern = `%${query.search ?? ''}%`;
+    const matchingName = Prisma.sql`
+      vn_search.deleted_at IS NULL
+      AND vn_search.status IN ('verified', 'superseded')
+      AND (vn_search.search_value LIKE lower(${searchPattern}) OR vn_search.search_value_normalized LIKE lower(${searchPattern}))
+    `;
     const searchFilter = query.search
       ? Prisma.sql`
           AND (
-            v.slug ILIKE ${`%${query.search}%`}
-            OR v.municipality ILIKE ${`%${query.search}%`}
-            OR EXISTS (
-              SELECT 1
-              FROM village_names vn_search
-              WHERE vn_search.village_id = v.id
-                AND vn_search.deleted_at IS NULL
-                AND vn_search.status IN ('verified', 'superseded')
-                AND (
-                  vn_search.value ILIKE ${`%${query.search}%`}
-                  OR vn_search.value_normalized ILIKE ${`%${query.search}%`}
-                )
+            lower(v.slug) LIKE lower(${searchPattern})
+            OR lower(v.municipality) LIKE lower(${searchPattern})
+            OR v.id IN (
+              SELECT vn_search.village_id FROM village_names vn_search WHERE ${matchingName}
             )
+            OR (v.supersedes_id IS NOT NULL AND EXISTS (
+              SELECT 1 FROM village_names vn_search
+              WHERE vn_search.village_id <> v.id
+                AND vn_search.village_id = ANY(${villageFactIdsForRow})
+                AND ${matchingName}
+            ))
           )
         `
       : Prisma.empty;
     const orderBy = buildVillageOrderBy(query.sort, query.order);
+    if (query.search) {
+      return this.findSearchPage(query, Prisma.sql`${governorateFilter} ${searchFilter}`, orderBy);
+    }
 
     const [countRows, pageRows] = await this.prisma.$transaction([
       this.prisma.$queryRaw<CountRow[]>(Prisma.sql`
@@ -94,11 +107,10 @@ export class PrismaVillageRepository implements VillageRepository {
         WHERE v.status = ${query.status}
           AND v.deleted_at IS NULL
           ${governorateFilter}
-          ${searchFilter}
       `),
       this.prisma.$queryRaw<VillageRow[]>(Prisma.sql`
         WITH page AS MATERIALIZED (
-          SELECT v.id, v.slug, v.municipality, v.updated_at,
+          SELECT v.id, v.slug, v.municipality, v.updated_at, v.supersedes_id,
                  g.slug AS governorate_slug,
                  g.name_ar AS governorate_name_ar,
                  g.name_en AS governorate_name_en
@@ -107,8 +119,7 @@ export class PrismaVillageRepository implements VillageRepository {
           WHERE v.status = ${query.status}
             AND v.deleted_at IS NULL
             ${governorateFilter}
-            ${searchFilter}
-          ORDER BY ${orderBy}
+            ORDER BY ${orderBy}
           OFFSET ${query.skip}
           LIMIT ${query.take}
         )
@@ -122,16 +133,7 @@ export class PrismaVillageRepository implements VillageRepository {
           v.municipality,
           v.updated_at
         FROM page v
-        LEFT JOIN LATERAL (
-          SELECT MAX(vn.value) FILTER (WHERE vn.language = 'ar') AS name_ar,
-                 MAX(vn.value) FILTER (WHERE vn.language = 'en') AS name_en
-          FROM village_names vn
-          WHERE vn.village_id = v.id
-            AND vn.is_current = TRUE
-            AND vn.type = 'official'
-            AND vn.status = 'verified'
-            AND vn.deleted_at IS NULL
-        ) names ON TRUE
+        LEFT JOIN LATERAL (${officialVillageNamesForRow}) names ON TRUE
         ORDER BY ${orderBy}
       `),
     ]);
@@ -142,12 +144,53 @@ export class PrismaVillageRepository implements VillageRepository {
     };
   }
 
+  private async findSearchPage(
+    query: VillagePageQuery,
+    filters: Prisma.Sql,
+    orderBy: Prisma.Sql,
+  ): Promise<{ items: VillageSummary[]; totalItems: number }> {
+    // The count and page share the expensive name match under one snapshot.
+    // Start from the count so even an empty page returns the actual total.
+    const rows = await this.prisma.$transaction(async (transaction) => {
+      // EXPLAIN showed PostgreSQL spending seconds compiling the revised-name plan.
+      // A transaction-local setting keeps this short request out of JIT without changing the pool.
+      await transaction.$executeRaw`SET LOCAL jit = off`;
+      return transaction.$queryRaw<SearchPageRow[]>(Prisma.sql`
+        WITH matches AS MATERIALIZED (
+          SELECT v.id, v.slug, v.municipality, v.updated_at, v.supersedes_id,
+                 g.slug AS governorate_slug,
+                 g.name_ar AS governorate_name_ar,
+                 g.name_en AS governorate_name_en
+          FROM villages v
+          INNER JOIN governorates g ON g.id = v.governorate_id
+          WHERE v.status = ${query.status} AND v.deleted_at IS NULL
+            ${filters}
+        ), page AS MATERIALIZED (
+          SELECT v.* FROM matches v
+          ORDER BY ${orderBy}
+          OFFSET ${query.skip}
+          LIMIT ${query.take}
+        )
+        SELECT v.*, names.name_ar, names.name_en, totals.total_items
+        FROM (SELECT COUNT(*)::bigint AS total_items FROM matches) totals
+        LEFT JOIN page v ON TRUE
+        LEFT JOIN LATERAL (${officialVillageNamesForRow}) names ON TRUE
+        ORDER BY ${orderBy}
+      `);
+    });
+
+    return {
+      items: rows.flatMap((row) => row.slug === null ? [] : [this.toSummary(row)]),
+      totalItems: Number(rows[0]?.total_items ?? 0n),
+    };
+  }
+
   async findBySlug(slug: string, status: string): Promise<VillageDetail | null> {
     const rows = await this.prisma.$queryRaw<VillageRow[]>(Prisma.sql`
       SELECT
         v.slug,
-        MAX(vn.value) FILTER (WHERE vn.language = 'ar') AS name_ar,
-        MAX(vn.value) FILTER (WHERE vn.language = 'en') AS name_en,
+        names.name_ar,
+        names.name_en,
         g.slug AS governorate_slug,
         g.name_ar AS governorate_name_ar,
         g.name_en AS governorate_name_en,
@@ -158,18 +201,10 @@ export class PrismaVillageRepository implements VillageRepository {
         v.updated_at
       FROM villages v
       INNER JOIN governorates g ON g.id = v.governorate_id
-      LEFT JOIN village_names vn
-        ON vn.village_id = v.id
-        AND vn.is_current = TRUE
-        AND vn.type = 'official'
-        AND vn.status = 'verified'
-        AND vn.deleted_at IS NULL
+      LEFT JOIN LATERAL (${officialVillageNamesForRow}) names ON TRUE
       WHERE v.slug = ${slug}
         AND v.status = ${status}
         AND v.deleted_at IS NULL
-      GROUP BY
-        v.id, v.slug, g.slug, g.name_ar, g.name_en, v.municipality,
-        v.overview, v.elevation_m, v.area_km2, v.updated_at
     `);
 
     const row = rows[0];
@@ -178,20 +213,23 @@ export class PrismaVillageRepository implements VillageRepository {
     const [locationRows, relationRows] = await Promise.all([
       this.prisma.$queryRaw<LocationRow[]>(Prisma.sql`
         SELECT vl.latitude, vl.longitude, vl.description, vl.origin
-        FROM village_locations vl
-        INNER JOIN villages v ON v.id = vl.village_id
+        FROM villages v
+        JOIN village_locations vl ON vl.village_id = ANY(${villageFactIdsForRow})
         WHERE v.slug = ${slug}
           AND v.status = ${status}
           AND v.deleted_at IS NULL
           AND vl.status = 'verified'
           AND vl.deleted_at IS NULL
-        ORDER BY vl.updated_at DESC, vl.id ASC
+        ORDER BY array_position(${villageFactIdsForRow}, vl.village_id), vl.updated_at DESC, vl.id ASC
+        LIMIT 1
       `),
       this.prisma.$queryRaw<GeographicRelationRow[]>(Prisma.sql`
         SELECT gr.place_name_ar, gr.place_name_en, gr.place_type, gr.relation,
-               rv.slug AS related_village_slug
-        FROM geographic_relations gr
-        INNER JOIN villages v ON v.id = gr.village_id
+               CASE WHEN rv.status = 'verified' AND rv.deleted_at IS NULL THEN rv.slug
+               ELSE (SELECT slug FROM (${publishedVillageSuccessor(Prisma.sql`rv.id`)}) active_nearby)
+               END AS related_village_slug
+        FROM villages v
+        JOIN geographic_relations gr ON gr.village_id = ANY(${villageFactIdsForRow})
         LEFT JOIN villages rv ON rv.id = gr.related_village_id
         WHERE v.slug = ${slug}
           AND v.status = ${status}

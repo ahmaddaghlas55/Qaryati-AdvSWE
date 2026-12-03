@@ -29,3 +29,13 @@ Known gap: no `docs/api/openapi.yaml` or API documentation directory was found i
 
 - Confirm with instructor/team that Postman + OpenAPI satisfies the spec
 - Where should the exported API contract and Postman collection live, and how will updates be kept in sync?
+
+## Delivery update
+
+Team decision #33 selected Postman for exploration and the versioned
+`docs/api/openapi.yaml` contract. The proposal and initial gap above describe
+the earlier state. Import the OpenAPI file as an API definition in Postman or
+API-Dog. Set the base URL to the local deployment and provide a disposable
+Bearer access token for protected operations. Confirm course acceptance of the
+alternative if required by the instructor. The repository contains no record of
+such an approval.

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
+import { villageSlug } from '../../shared/validation/village-slug';
+
 export const geocodingParamsSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
+  slug: villageSlug,
 });
 
 export const geocodingBodySchema = z.object({

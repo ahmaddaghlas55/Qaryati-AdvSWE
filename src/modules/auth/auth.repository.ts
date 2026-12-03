@@ -1,11 +1,7 @@
-export const AUTH_ROLES = ['contributor', 'verifier', 'admin'] as const;
+import type { DomainRole as AuthRole } from '../../shared/auth/auth-actor';
 
-export type AuthRole = (typeof AUTH_ROLES)[number];
-
-export interface AuthActor {
-  userId: string;
-  role: AuthRole;
-}
+export { DOMAIN_ROLES as AUTH_ROLES } from '../../shared/auth/auth-actor';
+export type { AuthActor, DomainRole as AuthRole } from '../../shared/auth/auth-actor';
 
 export interface AuthUser {
   id: string;

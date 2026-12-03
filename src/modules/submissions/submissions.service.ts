@@ -139,6 +139,7 @@ export class SubmissionsService {
       throw new ValidationError('Submission kind does not match the record');
     }
     draft.data.supersedesId = record.supersedesId;
+    this.validatePopulationYear(draft);
 
     return this.repository.updatePending(
       id,

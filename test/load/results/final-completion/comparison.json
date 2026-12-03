@@ -1,0 +1,241 @@
+{
+  "reference_bff59a5": {
+    "route": "search",
+    "runs": [
+      {
+        "artifact": "read-before-2-read-measured",
+        "exitCode": 99,
+        "requests": 1088,
+        "meanMs": 135.16268550183827,
+        "p95Ms": 509.0739861999998,
+        "taggedP95Ms": 588.74747485,
+        "requestsPerSecond": 50.3368787234509,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      },
+      {
+        "artifact": "read-before-3-read-measured",
+        "exitCode": 99,
+        "requests": 1096,
+        "meanMs": 128.98040149087612,
+        "p95Ms": 442.79153675,
+        "taggedP95Ms": 545.6542762,
+        "requestsPerSecond": 51.04548544373442,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      },
+      {
+        "artifact": "read-before-4-read-measured",
+        "exitCode": 99,
+        "requests": 916,
+        "meanMs": 202.1479547980348,
+        "p95Ms": 727.40885225,
+        "taggedP95Ms": 911.1468744,
+        "requestsPerSecond": 42.481078642703515,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      }
+    ],
+    "medians": {
+      "meanMs": 135.16,
+      "p95Ms": 509.07,
+      "taggedP95Ms": 588.75,
+      "requestsPerSecond": 50.34
+    }
+  },
+  "lineage_first_trial": {
+    "route": "search",
+    "runs": [
+      {
+        "artifact": "read-after-1-read-measured",
+        "exitCode": 99,
+        "requests": 576,
+        "meanMs": 466.99671348611133,
+        "p95Ms": 3064.25770625,
+        "taggedP95Ms": 3463.0094473,
+        "requestsPerSecond": 25.28986653609607,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      },
+      {
+        "artifact": "read-after-2-read-measured",
+        "exitCode": 99,
+        "requests": 484,
+        "meanMs": 637.0368980144628,
+        "p95Ms": 3909.3176661499992,
+        "taggedP95Ms": 4939.998655,
+        "requestsPerSecond": 20.320268400167762,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      },
+      {
+        "artifact": "read-after-3-read-measured",
+        "exitCode": 99,
+        "requests": 844,
+        "meanMs": 235.3611153613744,
+        "p95Ms": 1214.9119633999928,
+        "taggedP95Ms": 1865.6507735,
+        "requestsPerSecond": 39.74444142956276,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      }
+    ],
+    "medians": {
+      "meanMs": 467.0,
+      "p95Ms": 3064.26,
+      "taggedP95Ms": 3463.01,
+      "requestsPerSecond": 25.29
+    }
+  },
+  "combined_jit_trial": {
+    "route": "search",
+    "runs": [
+      {
+        "artifact": "read-after-4-read-measured",
+        "exitCode": 99,
+        "requests": 216,
+        "meanMs": 2165.341742412037,
+        "p95Ms": 8250.17654075,
+        "taggedP95Ms": 13187.079960449997,
+        "requestsPerSecond": 6.85074433392216,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      },
+      {
+        "artifact": "read-after-5-read-measured",
+        "exitCode": 99,
+        "requests": 160,
+        "meanMs": 2968.99347175,
+        "p95Ms": 15508.6086879,
+        "taggedP95Ms": 16366.39516185,
+        "requestsPerSecond": 5.143199882335853,
+        "httpErrorRate": 0.01875,
+        "failedChecks": 3
+      }
+    ],
+    "medians": {
+      "meanMs": 2567.17,
+      "p95Ms": 11879.39,
+      "taggedP95Ms": 14776.74,
+      "requestsPerSecond": 6.0
+    }
+  },
+  "delivery_read": {
+    "route": "search",
+    "runs": [
+      {
+        "artifact": "read-after-7-read-measured",
+        "exitCode": 99,
+        "requests": 1092,
+        "meanMs": 129.13286245421256,
+        "p95Ms": 373.8414662,
+        "taggedP95Ms": 567.5098202,
+        "requestsPerSecond": 51.0744818964637,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      },
+      {
+        "artifact": "read-after-8-read-measured",
+        "exitCode": 99,
+        "requests": 1036,
+        "meanMs": 150.94012620559872,
+        "p95Ms": 559.01615025,
+        "taggedP95Ms": 805.2308118999999,
+        "requestsPerSecond": 47.649146318425785,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      },
+      {
+        "artifact": "read-after-9-read-measured",
+        "exitCode": 99,
+        "requests": 1048,
+        "meanMs": 143.82003164217565,
+        "p95Ms": 416.15741844999997,
+        "taggedP95Ms": 502.9269059999999,
+        "requestsPerSecond": 49.0256509118281,
+        "httpErrorRate": 0,
+        "failedChecks": 0
+      }
+    ],
+    "medians": {
+      "meanMs": 143.82,
+      "p95Ms": 416.16,
+      "taggedP95Ms": 567.51,
+      "requestsPerSecond": 49.03
+    }
+  },
+  "authenticated_update": {
+    "route": "authenticated-pending-village-update",
+    "runs": [
+      {
+        "artifact": "update-8-update-measured",
+        "exitCode": 0,
+        "requests": 2068,
+        "meanMs": 193.88829150483585,
+        "p95Ms": 239.07774259999997,
+        "taggedP95Ms": 239.07774259999997,
+        "requestsPerSecond": 100.52837940312847,
+        "httpErrorRate": 0,
+        "failedChecks": 0,
+        "database": {
+          "drafts": 20,
+          "distinctDrafts": 20,
+          "pendingWithSource": 20,
+          "created": 20,
+          "updated": 2068,
+          "validAudits": 2068,
+          "distinctUpdates": 2068,
+          "latestConsistent": 20
+        }
+      },
+      {
+        "artifact": "update-9-update-measured",
+        "exitCode": 0,
+        "requests": 1437,
+        "meanMs": 279.126642240779,
+        "p95Ms": 331.9835544,
+        "taggedP95Ms": 331.9835544,
+        "requestsPerSecond": 68.50853965263667,
+        "httpErrorRate": 0,
+        "failedChecks": 0,
+        "database": {
+          "drafts": 20,
+          "distinctDrafts": 20,
+          "pendingWithSource": 20,
+          "created": 20,
+          "updated": 1437,
+          "validAudits": 1437,
+          "distinctUpdates": 1437,
+          "latestConsistent": 20
+        }
+      },
+      {
+        "artifact": "update-10-update-measured",
+        "exitCode": 0,
+        "requests": 1826,
+        "meanMs": 219.4885538723984,
+        "p95Ms": 256.97301225,
+        "taggedP95Ms": 256.97301225,
+        "requestsPerSecond": 88.32687982313598,
+        "httpErrorRate": 0,
+        "failedChecks": 0,
+        "database": {
+          "drafts": 20,
+          "distinctDrafts": 20,
+          "pendingWithSource": 20,
+          "created": 20,
+          "updated": 1826,
+          "validAudits": 1826,
+          "distinctUpdates": 1826,
+          "latestConsistent": 20
+        }
+      }
+    ],
+    "medians": {
+      "meanMs": 219.49,
+      "p95Ms": 256.97,
+      "taggedP95Ms": 256.97,
+      "requestsPerSecond": 88.33
+    }
+  }
+}

@@ -98,11 +98,12 @@ describe('village names schemas', () => {
   it('accepts a valid slug', () => {
     expect(villageNamesParamsSchema.safeParse({ slug: 'beita' }).success).toBeTrue();
     expect(villageNamesParamsSchema.safeParse({ slug: 'village-123' }).success).toBeTrue();
+    expect(villageNamesParamsSchema.safeParse({ slug: 'a'.repeat(120) }).success).toBeTrue();
   });
 
   it('rejects invalid slugs', () => {
     expect(villageNamesParamsSchema.safeParse({ slug: 'Bad_Slug' }).success).toBeFalse();
     expect(villageNamesParamsSchema.safeParse({ slug: 'UPPERCASE' }).success).toBeFalse();
-    expect(villageNamesParamsSchema.safeParse({ slug: 'a'.repeat(101) }).success).toBeFalse();
+    expect(villageNamesParamsSchema.safeParse({ slug: 'a'.repeat(121) }).success).toBeFalse();
   });
 });

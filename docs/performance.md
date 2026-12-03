@@ -1,5 +1,140 @@
 # Performance testing
 
+## Search verification follow-up
+
+The reference for this follow-up is the previously delivered feature image,
+which already shared the count and page query and disabled transaction-local
+JIT. A fresh full-workload run reproduced the search gate failure (search p95
+595.99 ms, zero HTTP errors and failed checks). In Phase 3 the same public-name
+scan found 15,600 rows and hit 745 shared buffers in about 28 ms. The more recent
+reference and delivery plans show about 95 to 125 ms with those same row and
+buffer counts. PostgreSQL/k6 images, Node version, Docker CPU and memory
+allocation, shared buffers, and work memory matched in the compared metadata.
+The plans suggest runtime scheduling or execution-speed differences, but they
+do not isolate a host-side cause. The lineage-only subplan was not executed for
+this dataset in those delivery search scans.
+
+The disposable PostgreSQL probe `search-profile-3.json` replayed the combined
+query with three runs per variant and pattern. Median execution for the broad
+pattern was 68.73 ms with ILIKE, 52.48 ms with explicit SQL case-folding, and
+40.11 ms with stored case-folding. A trigram index over the stored expressions
+reduced the selective median from 24.55 to 12.71 ms, but the broad median
+increased to 57.63 ms. The measured optimization should preserve wildcard
+handling and inherited name visibility. The probe's temporary columns and
+indexes belong to the disposable database. Run this ablation against the pre-fold
+`qaryati-final-completion:delivery` image using
+`node test/load/run-experiment.cjs search-profile qaryati-final-completion:delivery 4 1`.
+That diagnostic image is retained so the original ILIKE statement is available.
+
+The first production candidate used only explicit folding. Its three workload
+runs still exceeded the search gate. The final migration stores the PostgreSQL
+folds of `value` and `value_normalized`, and the repository compares them
+with the folded bound pattern using LIKE. PostgreSQL maintains both folds on
+insert and update. Status, soft-delete and lineage predicates remain in the same
+query, and the page still projects names only after selecting the result window.
+No trigram index was added.
+
+### Follow-up workload results
+
+| Run | Version | Mean ms | Aggregate p95 | Search p95 | List p95 | Detail p95 | Filter p95 | req/s | Errors | Failed checks | Exit |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | reference before restart | 115.47 | 386.42 | 596.00 | 174.27 | 116.34 | 123.36 | 52.66 | 0.00% | 0 | 99 |
+| 11 | explicit fold | 138.14 | 563.87 | 708.03 | 160.46 | 141.36 | 146.43 | 49.62 | 0.00% | 0 | 99 |
+| 12 | explicit fold | 137.18 | 472.85 | 582.44 | 168.79 | 147.61 | 136.62 | 49.47 | 0.00% | 0 | 99 |
+| 13 | explicit fold | 122.84 | 432.86 | 711.96 | 165.42 | 104.38 | 108.73 | 52.00 | 0.00% | 0 | 99 |
+| 14 | stored fold | 26.85 | 80.95 | 110.96 | 28.98 | 29.42 | 34.38 | 70.70 | 0.00% | 0 | 0 |
+| 15 | stored fold | 26.82 | 78.24 | 91.03 | 22.38 | 21.81 | 22.20 | 70.68 | 0.00% | 0 | 0 |
+| 16 | stored fold | 28.40 | 81.26 | 97.56 | 27.49 | 25.41 | 28.65 | 68.79 | 0.00% | 0 | 0 |
+| 17 | contemporary reference | 28.89 | 91.72 | 127.86 | 30.71 | 30.14 | 30.80 | 68.49 | 0.00% | 0 | 0 |
+
+The same 16,000 published villages, fixed warm-up, 20 VUs, 20-second measurement
+interval, routes and thresholds were used. All three stored-fold runs passed.
+Median search p95 was 97.56 ms. The contemporary reference also passed at
+127.86 ms after Docker recovered, so comparing only against the earlier
+595.99 ms reference would overstate the query change. In contemporary plans
+the reference name scan took 25.27 ms and the stored-fold median scan took
+8.07 ms. Both matched 15,600 names; the generated fields increased name-scan
+shared-buffer hits from 745 to 1,004. The combined SQL median was 29.96 ms
+versus 55.35 ms for the contemporary reference. This is local measurement,
+with one fresh reference and three candidate runs.
+
+[Machine-readable follow-up comparison](../test/load/results/final-completion/search-closure-comparison.json).
+
+## Final completion validation
+
+The added workload exercises the mounted
+`PATCH /api/v1/submissions/villages/:id` operation. Setup logs in as a
+disposable contributor and creates a sourced draft per VU. Warm-up and
+measurement use disjoint draft sets. An anonymous PATCH is rejected before
+the workload. Each measured PATCH sends the full pending draft fields and
+checks the returned ID, pending status, source, creator, revision state and
+updated text. Setup requests are excluded from workload metrics.
+
+Each run starts a fresh PostgreSQL 17 tmpfs database in a private network
+namespace with no published ports. Use the same Node 22 image, k6 1.0.0,
+the existing 16,000-public-village dataset, six warm-up VUs with five
+iterations each, and 20 constant measured VUs for 20 seconds. Existing
+thresholds are p95 below 500 ms and HTTP error rate below 1%, across the
+workload and tagged routes. Update response checks must all pass. Successful
+requests are reconciled with unique, correctly attributed audit rows, current
+draft data, unchanged publication state, and absence of duplicate draft slugs.
+
+The read comparison includes `main` at `bff59a5`, the first lineage
+implementation, and the recovered query. The first lineage plan performed
+16,000 index probes for the search count, taking about 1.2 to 1.3 s in the
+captured plans. The recovered query uses a set-based direct-name match and
+applies ancestor matching only to revised villages. It materializes matching
+villages once for both the total and the page, then projects names only for
+the page. The list without search still paginates before projecting names.
+A second trial selected the set-based plan but EXPLAIN attributed 2,897 ms of
+the 3,067 ms combined query to JIT compilation. The recovered search disables
+JIT only inside its own transaction. The profiler uses the same local setting
+for the combined query and leaves the reference image's two statements at
+their defaults.
+Failed warm-ups and failed thresholds are retained with their original exit
+codes. The mostly unrevised synthetic dataset does not measure the scaling
+of deep revision chains.
+
+Build a reference image from the unchanged `bff59a5` source and the
+validation image from this worktree. Choose unused run numbers so existing
+artifacts remain intact:
+
+```sh
+docker build --target build -t qaryati-final-completion:delivery .
+node test/load/run-experiment.cjs read-before qaryati-completion-baseline:bff59a5 10 3
+node test/load/run-experiment.cjs read-after qaryati-final-completion:delivery 10 3
+node test/load/run-experiment.cjs update qaryati-final-completion:delivery 11 3
+```
+
+Current evidence is under
+[`test/load/results/final-completion/`](../test/load/results/final-completion/).
+The runner records runtime summaries, process status, PostgreSQL reconciliation
+for update runs, and image IDs and source digests. Workload counts and local
+response thresholds describe these controlled synthetic runs.
+
+### Recorded delivery runs
+
+| Scenario | Requests | Mean (ms) | p95 (ms) | Tagged p95 (ms) | req/s | Errors | Failed checks | k6 exit |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| read-before-2-read-measured | 1088 | 135.16 | 509.07 | 588.75 | 50.34 | 0.00% | 0 | 99 |
+| read-before-3-read-measured | 1096 | 128.98 | 442.79 | 545.65 | 51.05 | 0.00% | 0 | 99 |
+| read-before-4-read-measured | 916 | 202.15 | 727.41 | 911.15 | 42.48 | 0.00% | 0 | 99 |
+| read-after-7-read-measured | 1092 | 129.13 | 373.84 | 567.51 | 51.07 | 0.00% | 0 | 99 |
+| read-after-8-read-measured | 1036 | 150.94 | 559.02 | 805.23 | 47.65 | 0.00% | 0 | 99 |
+| read-after-9-read-measured | 1048 | 143.82 | 416.16 | 502.93 | 49.03 | 0.00% | 0 | 99 |
+| update-8-update-measured | 2068 | 193.89 | 239.08 | 239.08 | 100.53 | 0.00% | 0 | 0 |
+| update-9-update-measured | 1437 | 279.13 | 331.98 | 331.98 | 68.51 | 0.00% | 0 | 0 |
+| update-10-update-measured | 1826 | 219.49 | 256.97 | 256.97 | 88.33 | 0.00% | 0 | 0 |
+
+Tagged p95 is for search in the read runs and for the authorized PATCH in
+the update runs. The update series reconciled 5,331 successful PATCHes with
+5,331 distinct matching audits and preserved all 60 seeded pending drafts.
+The later search-only JIT change does not affect the update path.
+Read threshold failures remain in the report. Read and write results retain
+their separate response and check statistics. The PDF requires a read scenario
+and measurement but sets no numerical latency threshold.
+[Machine-readable comparison](../test/load/results/final-completion/comparison.json).
+
 ## Controlled before/after experiment: 2026-12-03
 
 The Phase 3 experiment measures public village listing, village detail,

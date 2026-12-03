@@ -55,6 +55,30 @@ request ID. The existing database append-only triggers are retained.
 - Sources have no review status: validated metadata is created immediately.
   Creating a source does not verify claims that cite it.
 
+### Revision ordering and inherited facts
+
+Approval locks the candidate and its predecessor, supersedes the active
+predecessor, and then publishes the candidate. Both audit entries are part of the
+same transaction. An occupied key or a competing promotion rolls the transaction
+back and returns a conflict. Re-verifying a disputed fact that was previously
+published records the re-verification without superseding the predecessor again.
+
+Public reads resolve linked facts from the current village and its non-deleted,
+superseded predecessors. This keeps the original fact IDs and source references.
+Current official names and the primary location prefer the closest village
+version. Histories retain the facts permitted by their existing visibility
+rules. Slug-based submissions prefer the active verified village and may target
+a pending village when there is no published one.
+
+Name and historical-event proposals can replace facts from the same village
+lineage. Creation and editing reject a cross-village link. Verification rechecks
+the lineage before changing predecessor state, including links from older data.
+
+Population create and edit validate dates and check same-year, same-source
+duplicates within the village's published lineage. Disagreement flags already
+recorded for historical review are retained. A new disagreement and its audit
+records are committed with the corresponding write.
+
 ## Service entry points
 
 HTTP proposal endpoints are `POST /api/v1/villages`,

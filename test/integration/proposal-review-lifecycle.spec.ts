@@ -18,10 +18,10 @@ describe('proposal review and audit HTTP lifecycle', () => {
 
   beforeAll(async () => {
     configureTestEnvironment();
-    const [{ disconnectPrisma, prisma: sharedPrisma }, { createApp }] =
+    const [{ disconnectPrisma, prisma: sharedPrisma }, { createApp }, { createContainer }] =
       await Promise.all([
         import('../../src/shared/db/prisma'),
-        import('../../src/app'),
+        import('../../src/app'), import('../../src/container'),
       ]);
     prisma = sharedPrisma;
     disconnect = disconnectPrisma;
@@ -52,7 +52,7 @@ describe('proposal review and audit HTTP lifecycle', () => {
       }),
     ]);
 
-    api = request(createApp());
+    api = request(createApp(createContainer()));
   }, 30_000);
 
   afterEach(async () => {
@@ -102,6 +102,19 @@ describe('proposal review and audit HTTP lifecycle', () => {
     }
     return session.accessToken;
   }
+
+  it('returns validation errors instead of throwing on malformed review and audit IDs', async () => {
+    const token = await login(verifier);
+    for (const id of ['invalid', '9223372036854775808']) {
+      await api.post('/api/v1/villages/' + id + '/review')
+        .set('Authorization', 'Bearer ' + token)
+        .send({ decision: 'verified' })
+        .expect(400);
+      await api.get('/api/v1/audit-log').query({ entityId: id, actorId: id })
+        .set('Authorization', 'Bearer ' + token)
+        .expect(400);
+    }
+  });
 
   it('submits, independently reviews, audits, removes, and restores a village', async () => {
     const suffix = randomUUID();

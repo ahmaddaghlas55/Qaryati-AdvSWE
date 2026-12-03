@@ -217,3 +217,14 @@ Village search/count, location relations, population reports, and public sorting
 use parameterized `$queryRaw`. SQL tags bind values safely and apply the same
 visibility filters used by Prisma. Native SQL is not used to bypass status or
 soft-deletion rules.
+
+### Stored village-name search folds
+
+Migration `20261203160000_store_village_name_search_folds` adds PostgreSQL
+stored generated columns for the locale-aware folds of `value` and
+`value_normalized`. Search retains the original name records and source IDs.
+The PostgreSQL 17 deployment uses UTF-8, for which ILIKE also folds both
+operands before matching. The application does not write the generated fields.
+The migration rewrites `village_names` and takes an exclusive table lock on an
+existing database. Schedule that rewrite before deploying the API that queries
+the new columns. Compose already finishes migrations before starting the API.

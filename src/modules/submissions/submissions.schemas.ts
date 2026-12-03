@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
-const positiveId = z.string().regex(/^[1-9]\d*$/);
+import { villageSlug } from '../../shared/validation/village-slug';
+
+const positiveId = z.string().regex(/^[1-9]\d{0,18}$/)
+  .refine((value) => value.length < 19 || value <= '9223372036854775807', 'ID is outside the PostgreSQL bigint range');
 const optionalId = positiveId.nullable().optional();
 const optionalText = (max: number) =>
   z.string().trim().max(max).nullable().optional();
-const slug = z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(120);
+const slug = z.string().trim().pipe(villageSlug);
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const parts = value.split('-');
   const year = Number(parts[0]);

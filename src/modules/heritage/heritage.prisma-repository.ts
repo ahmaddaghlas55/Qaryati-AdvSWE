@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
+import { villageFactIds } from '../../shared/db/village-lineage';
+
 import type {
   CulturalItemCategory,
   CulturalItemSummary,
@@ -48,7 +50,7 @@ export class PrismaHeritageRepository implements HeritageRepository {
     args: FindHeritagePageArgs,
   ): Promise<{ items: LandmarkSummary[]; totalItems: number }> {
     const where = {
-      villageId: BigInt(args.villageId),
+      villageId: { in: await villageFactIds(this.prisma, BigInt(args.villageId)) },
       status: 'verified',
       deletedAt: null,
     };
@@ -93,7 +95,7 @@ export class PrismaHeritageRepository implements HeritageRepository {
     args: FindHeritagePageArgs,
   ): Promise<{ items: CulturalItemSummary[]; totalItems: number }> {
     const where = {
-      villageId: BigInt(args.villageId),
+      villageId: { in: await villageFactIds(this.prisma, BigInt(args.villageId)) },
       status: 'verified',
       deletedAt: null,
     };

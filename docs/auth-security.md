@@ -105,6 +105,12 @@ Rotation uses Serializable isolation and conditional revocation before creating 
 
 Expected deployment variables include `JWT_SECRET` (at least 32 characters), `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `CORS_ORIGINS`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX=100`, `AUTH_RATE_LIMIT_MAX=10`, and the required admin bootstrap pair. Defaults for token lifetimes are 15 minutes and seven days. Keep `.env` local; `.env.example` contains placeholders only. Inject production secrets via deployment configuration. Never include secret values in logs or documentation.
 
+Production configuration rejects the documented example credentials, missing
+database credentials, invalid CORS origins, and invalid token lifetimes. Use
+unique generated credentials. The startup error reports invalid environment
+variable names. Request logs exclude headers and query strings, and malformed
+JSON responses never include the parser's captured body.
+
 ## Tests and integration setup
 
 Run unit checks with:
@@ -122,6 +128,6 @@ passed against `127.0.0.1:55434`. Refresh-token persistence, concurrent
 rotation, and rollback scenarios remain untested. Do not point integration
 commands at the local `.env` database.
 
-The integration suite validates `TEST_DATABASE_URL` and only accepts the dedicated `qaryati_test` service at `127.0.0.1:55434`; it copies that URL into `DATABASE_URL` for Prisma. Refresh-token persistence, rotation, logout revocation, expired/inactive users, sequential replay, concurrent refreshes, and transaction rollback still need dedicated PostgreSQL coverage. Fixture cleanup must target only IDs created by a test. `jasmine.integration.json` uses the CommonJS loader so TypeScript specs run through the registered `ts-node` hook.
+The integration suite validates `TEST_DATABASE_URL` and only accepts the dedicated `qaryati_test` service at `127.0.0.1:55434`; it copies that URL into `DATABASE_URL` for Prisma. The `auth-persistence.spec.ts` suite exercises hashed persistence and expiry, rotation and links, logout, expiry, account-wide replay revocation, role/active-account checks, overlapping PostgreSQL rotations, and rollback after PostgreSQL rejects the replacement insert. Fixture cleanup must target only IDs created by a test. `jasmine.integration.json` uses the CommonJS loader so TypeScript specs run through the registered `ts-node` hook.
 
 Normal HTTP request-completion logging is mounted through `pino-http` after request-ID context is established. Trusted-proxy decisions and PostgreSQL-backed refresh-token tests remain outstanding.

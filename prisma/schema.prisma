@@ -110,6 +110,8 @@ model VillageName {
   villageId       BigInt    @map("village_id")
   value           String
   valueNormalized String?   @map("value_normalized")
+  searchValue           String? @default(dbgenerated("lower(value)")) @map("search_value")
+  searchValueNormalized String? @default(dbgenerated("lower(value_normalized)")) @map("search_value_normalized")
   language        String
   type            String
   isCurrent       Boolean   @default(false) @map("is_current")

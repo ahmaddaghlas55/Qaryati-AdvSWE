@@ -1,4 +1,4 @@
-import type { AuthActor, AuthRole } from './auth.repository';
+import { canReviewRole, isDomainRole, type AuthActor } from '../../shared/auth/auth-actor';
 
 export type ProposalStatus = 'pending' | 'proposed' | 'verified' | 'rejected' | 'superseded';
 
@@ -14,8 +14,6 @@ export interface PublishedResourceFacts {
   deletedAt?: Date | null;
 }
 
-const CONTRIBUTOR_ROLES: readonly AuthRole[] = ['contributor', 'verifier', 'admin'];
-const REVIEWER_ROLES: readonly AuthRole[] = ['verifier', 'admin'];
 
 export function canViewPublished(
   actor: AuthActor | null,
@@ -28,7 +26,7 @@ export function canViewPublished(
 }
 
 export function canSubmitProposal(actor: AuthActor | null): boolean {
-  return actor !== null && isSupportedActor(actor) && CONTRIBUTOR_ROLES.includes(actor.role);
+  return actor !== null && isSupportedActor(actor);
 }
 
 export function canCreateValidatedSource(actor: AuthActor | null, metadataValidated: boolean): boolean {
@@ -38,7 +36,6 @@ export function canCreateValidatedSource(actor: AuthActor | null, metadataValida
 export function canEditOwnPending(actor: AuthActor | null, proposal: ProposalFacts): boolean {
   return actor !== null
     && isSupportedActor(actor)
-    && CONTRIBUTOR_ROLES.includes(actor.role)
     && actor.userId === proposal.ownerId
     && isPending(proposal.status)
     && !proposal.deletedAt;
@@ -47,7 +44,7 @@ export function canEditOwnPending(actor: AuthActor | null, proposal: ProposalFac
 export function canReviewOther(actor: AuthActor | null, proposal: ProposalFacts): boolean {
   return actor !== null
     && isSupportedActor(actor)
-    && REVIEWER_ROLES.includes(actor.role)
+    && canReviewRole(actor.role)
     && actor.userId !== proposal.ownerId
     && isPending(proposal.status)
     && !proposal.deletedAt;
@@ -68,14 +65,14 @@ export function canReject(
 export function canSoftDelete(actor: AuthActor | null, proposal: ProposalFacts): boolean {
   return actor !== null
     && isSupportedActor(actor)
-    && REVIEWER_ROLES.includes(actor.role)
+    && canReviewRole(actor.role)
     && !proposal.deletedAt;
 }
 
 export function canRestore(actor: AuthActor | null, proposal: ProposalFacts): boolean {
   return actor !== null
     && isSupportedActor(actor)
-    && REVIEWER_ROLES.includes(actor.role)
+    && canReviewRole(actor.role)
     && Boolean(proposal.deletedAt);
 }
 
@@ -88,5 +85,5 @@ function isPending(status: ProposalStatus): boolean {
 }
 
 function isSupportedActor(actor: AuthActor): boolean {
-  return CONTRIBUTOR_ROLES.includes(actor.role) && actor.userId.length > 0;
+  return isDomainRole(actor.role) && actor.userId.length > 0;
 }

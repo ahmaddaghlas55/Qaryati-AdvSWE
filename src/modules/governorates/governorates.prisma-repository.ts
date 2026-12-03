@@ -1,5 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 
+import { officialVillageNamesForRow } from '../../shared/db/village-lineage';
+
 import {
   FindVillagesInGovernorateArgs,
   Governorate,
@@ -76,26 +78,20 @@ export class PrismaGovernorateRepository implements GovernorateRepository {
           AND v.deleted_at IS NULL
       `),
       this.prisma.$queryRaw<VillageRow[]>(Prisma.sql`
-        SELECT
-          v.slug,
-          MAX(vn.value) FILTER (WHERE vn.language = 'ar') AS name_ar,
-          MAX(vn.value) FILTER (WHERE vn.language = 'en') AS name_en,
-          v.municipality,
-          v.updated_at
-        FROM villages v
-        LEFT JOIN village_names vn
-          ON vn.village_id = v.id
-          AND vn.is_current = TRUE
-          AND vn.type = 'official'
-          AND vn.status = 'verified'
-          AND vn.deleted_at IS NULL
-        WHERE v.governorate_id = ${governorate.id}
-          AND v.status = 'verified'
-          AND v.deleted_at IS NULL
-        GROUP BY v.id, v.slug, v.municipality, v.updated_at
+        WITH page AS MATERIALIZED (
+          SELECT v.id, v.supersedes_id, v.slug, v.municipality, v.updated_at
+          FROM villages v
+          WHERE v.governorate_id = ${governorate.id}
+            AND v.status = 'verified'
+            AND v.deleted_at IS NULL
+          ORDER BY ${orderBy}
+          OFFSET ${args.skip}
+          LIMIT ${args.take}
+        )
+        SELECT v.slug, names.name_ar, names.name_en, v.municipality, v.updated_at
+        FROM page v
+        LEFT JOIN LATERAL (${officialVillageNamesForRow}) names ON TRUE
         ORDER BY ${orderBy}
-        OFFSET ${args.skip}
-        LIMIT ${args.take}
       `),
     ]);
 

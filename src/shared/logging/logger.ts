@@ -3,6 +3,10 @@ import pino from 'pino';
 import { config } from '../../config';
 import { getRequestId } from './request-context';
 
+export function serializeHttpRequest(req: { method?: string; url?: string }) {
+  return { method: req.method, url: req.url?.split('?', 1)[0], requestId: getRequestId() };
+}
+
 export const logger = pino({
   level: config.LOG_LEVEL,
   transport:
@@ -11,6 +15,6 @@ export const logger = pino({
       : undefined,
   redact: ['req.headers.authorization', 'password', 'token', 'refreshToken', 'req.headers.cookie'],
   serializers: {
-    req: (req) => ({ method: req.method, url: req.url, requestId: getRequestId() }),
+    req: serializeHttpRequest,
   },
 });

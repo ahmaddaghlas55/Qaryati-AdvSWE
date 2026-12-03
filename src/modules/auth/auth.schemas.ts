@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { DOMAIN_ROLES } from '../../shared/auth/auth-actor';
+
 const refreshTokenSchema = z.string().min(32).max(512);
 
 export const adminBootstrapCredentialsSchema = z.object({
@@ -16,7 +18,7 @@ export const userRoleParamsSchema = z.object({
 });
 
 export const userRoleBodySchema = z.object({
-  role: z.enum(['contributor', 'verifier', 'admin']),
+  role: z.enum(DOMAIN_ROLES),
 });
 
 export const loginBodySchema = z.object({

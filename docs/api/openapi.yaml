@@ -70,7 +70,7 @@ paths:
       operationId: getGovernorate
       summary: Get governorate
       parameters:
-        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/GovernorateSlug'
       responses:
         '200':
           description: Governorate found
@@ -90,7 +90,7 @@ paths:
       operationId: listGovernorateVillages
       summary: List public villages in a governorate
       parameters:
-        - $ref: '#/components/parameters/Slug'
+        - $ref: '#/components/parameters/GovernorateSlug'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Sort'
@@ -151,7 +151,7 @@ paths:
             schema:
               $ref: '#/components/schemas/VillageCreate'
       responses:
-        '201': { description: Proposal created }
+        '201': { description: Proposal created, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/villages/{slug}:
@@ -251,7 +251,7 @@ paths:
             schema:
               $ref: '#/components/schemas/VillageNameCreate'
       responses:
-        '201': { description: Proposal created }
+        '201': { description: Proposal created, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -317,7 +317,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PopulationCreate'
       responses:
-        '201': { description: Proposal created }
+        '201': { description: Proposal created, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -391,7 +391,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SourceCreate'
       responses:
-        '201': { description: Source created }
+        '201': { description: Source created, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedSourceResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/sources/{id}:
@@ -428,7 +428,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
-        '200': { description: Paginated historical events, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '200': { description: Paginated historical events, content: { application/json: { schema: { $ref: '#/components/schemas/HistoricalEventPage' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
@@ -445,7 +445,7 @@ paths:
             schema:
               $ref: '#/components/schemas/HistoryCreate'
       responses:
-        '201': { description: Proposal created }
+        '201': { description: Proposal created, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -458,7 +458,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
-        '200': { description: Paginated landmarks, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '200': { description: Paginated landmarks, content: { application/json: { schema: { $ref: '#/components/schemas/LandmarkPage' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/villages/{slug}/cultural-items:
@@ -470,7 +470,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
-        '200': { description: Paginated cultural items, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '200': { description: Paginated cultural items, content: { application/json: { schema: { $ref: '#/components/schemas/CulturalItemPage' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/villages/{slug}/economic-activities:
@@ -482,7 +482,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
-        '200': { description: Paginated economic activities, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '200': { description: Paginated economic activities, content: { application/json: { schema: { $ref: '#/components/schemas/EconomicActivityPage' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/villages/{slug}/facilities:
@@ -494,7 +494,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
-        '200': { description: Paginated facilities, content: { application/json: { schema: { $ref: '#/components/schemas/GenericPage' } } } }
+        '200': { description: Paginated facilities, content: { application/json: { schema: { $ref: '#/components/schemas/FacilityPage' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/auth/login:
@@ -530,7 +530,7 @@ paths:
               type: object
               required: [refreshToken]
               properties:
-                refreshToken: { type: string, minLength: 32 }
+                refreshToken: { type: string, minLength: 32, maxLength: 512 }
       responses:
         '200': { description: Rotated session, content: { application/json: { schema: { $ref: '#/components/schemas/AuthSession' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -549,7 +549,7 @@ paths:
               type: object
               required: [refreshToken]
               properties:
-                refreshToken: { type: string, minLength: 32 }
+                refreshToken: { type: string, minLength: 32, maxLength: 512 }
       responses:
         '200': { description: Refresh token revoked, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { loggedOut: { type: boolean } } } } } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -561,6 +561,7 @@ paths:
       security:
         - bearerAuth: []
       responses:
+        '429': { $ref: '#/components/responses/RateLimited' }
         '200': { description: Current user, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/PublicAuthUser' } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/users/{id}/role:
@@ -584,7 +585,7 @@ paths:
               properties:
                 role: { type: string, enum: [contributor, verifier, admin] }
       responses:
-        '200': { description: Role updated }
+        '200': { description: Role updated, content: { application/json: { schema: { $ref: '#/components/schemas/CurrentUserResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -599,11 +600,12 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VillageCreate' } } } }
       responses:
-        '200': { description: Proposal updated }
+        '200': { description: Proposal updated, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       operationId: softDeleteVillage
       summary: Soft-delete a village
@@ -622,13 +624,14 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VillageNameCreate' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VillageNameUpdate' } } } }
       responses:
-        '200': { description: Proposal updated }
+        '200': { description: Proposal updated, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       operationId: softDeleteVillageName
       summary: Soft-delete a village name
@@ -647,13 +650,15 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PopulationCreate' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PopulationUpdate' } } } }
       responses:
-        '200': { description: Proposal updated }
+        '200': { description: Proposal updated, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/DomainRuleViolation' }
     delete:
       operationId: softDeletePopulationRecord
       summary: Soft-delete a population record
@@ -672,13 +677,14 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HistoryCreate' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/HistoryUpdate' } } } }
       responses:
-        '200': { description: Proposal updated }
+        '200': { description: Proposal updated, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       operationId: softDeleteHistoricalEvent
       summary: Soft-delete a historical event
@@ -757,11 +763,12 @@ paths:
                 decision: { type: string, enum: [verified, rejected, disputed] }
                 note: { type: string, maxLength: 2000 }
       responses:
-        '200': { description: Review applied }
+        '200': { description: Review applied, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /api/v1/audit-log:
     get:
       operationId: listAuditLog
@@ -776,7 +783,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
-        '200': { description: Paginated audit entries }
+        '200': { description: Paginated audit entries, content: { application/json: { schema: { $ref: '#/components/schemas/AuditPage' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -788,7 +795,7 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
-    Slug:
+    GovernorateSlug:
       name: slug
       in: path
       required: true
@@ -796,6 +803,14 @@ components:
         type: string
         pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
         maxLength: 100
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+        maxLength: 120
     Page:
       name: page
       in: query
@@ -836,6 +851,11 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    DomainRuleViolation:
+      description: The requested edit violates a domain rule
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
     Conflict:
       description: Resource conflict
       content:
@@ -1186,15 +1206,223 @@ components:
         datePrecision: { type: string, enum: [year, month, day, decade, century], default: year }
         sourceId: { type: string, pattern: '^[1-9][0-9]*$' }
         supersedesId: { type: string, nullable: true }
-    GenericPage:
+    VillageNameUpdate:
+      allOf:
+        - $ref: '#/components/schemas/VillageNameCreate'
+        - type: object
+          required: [villageId]
+          properties:
+            villageId: { type: string, pattern: '^[1-9][0-9]*$' }
+    PopulationUpdate:
+      allOf:
+        - $ref: '#/components/schemas/PopulationCreate'
+        - type: object
+          required: [villageId]
+          properties:
+            villageId: { type: string, pattern: '^[1-9][0-9]*$' }
+    HistoryUpdate:
+      allOf:
+        - $ref: '#/components/schemas/HistoryCreate'
+        - type: object
+          required: [villageId]
+          properties:
+            villageId: { type: string, pattern: '^[1-9][0-9]*$' }
+    VillageFact:
+      type: object
+      required: [id, nameAr, nameEn, sourceId]
+      properties:
+        id: { type: string }
+        nameAr: { type: string }
+        nameEn: { type: string }
+        sourceId: { type: string, nullable: true }
+    HistoricalEvent:
+      type: object
+      required: [id, title, description, eventDate, datePrecision, status, sourceId]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        eventDate: { type: string, format: date }
+        datePrecision: { type: string, enum: [year, month, day, decade, century] }
+        status: { type: string, enum: [verified, superseded] }
+        sourceId: { type: string }
+    Landmark:
+      allOf:
+        - $ref: '#/components/schemas/VillageFact'
+        - type: object
+          required: [type, description, latitude, longitude, protectionStatus]
+          properties:
+            type: { type: string, enum: [archaeological, spring, religious, traditional_building, viewpoint, other] }
+            description: { type: string, nullable: true }
+            latitude: { type: number, nullable: true }
+            longitude: { type: number, nullable: true }
+            protectionStatus: { type: string, enum: [none, national, unesco_listed, unesco_tentative] }
+    CulturalItem:
+      allOf:
+        - $ref: '#/components/schemas/VillageFact'
+        - type: object
+          required: [category, description]
+          properties:
+            category: { type: string, enum: [craft, food, practice, other] }
+            description: { type: string, nullable: true }
+    EconomicActivity:
+      allOf:
+        - $ref: '#/components/schemas/VillageFact'
+        - type: object
+          required: [category, description]
+          properties:
+            category: { type: string, enum: [crop, craft, industry, livestock, other] }
+            description: { type: string, nullable: true }
+    Facility:
+      allOf:
+        - $ref: '#/components/schemas/VillageFact'
+        - type: object
+          required: [type]
+          properties:
+            type: { type: string, enum: [school, clinic, library, community_center, park, sports, other] }
+    Audit:
+      type: object
+      required: [id, occurredAt, actorId, requestId, entityType, entityId, action, oldValue, newValue]
+      properties:
+        id: { type: string }
+        occurredAt: { type: string, format: date-time }
+        actorId: { type: string, nullable: true }
+        requestId: { type: string, nullable: true }
+        entityType: { type: string }
+        entityId: { type: string }
+        action: { type: string }
+        oldValue: {}
+        newValue: {}
+    Submission:
+      type: object
+      required: [id, kind, status, createdBy, sourceId, supersedesId, reviewedBy, reviewedAt, reviewNote, createdAt, updatedAt, deletedAt, isConflict, data]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [village, villageName, population, historicalEvent] }
+        status: { type: string, enum: [proposed, verified, disputed, rejected, superseded] }
+        createdBy: { type: string }
+        sourceId: { type: string, nullable: true }
+        supersedesId: { type: string, nullable: true }
+        reviewedBy: { type: string, nullable: true }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+        reviewNote: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        deletedAt: { type: string, format: date-time, nullable: true }
+        isConflict: { type: boolean }
+        data:
+          oneOf:
+            - $ref: '#/components/schemas/VillageCreate'
+            - $ref: '#/components/schemas/VillageNameUpdate'
+            - $ref: '#/components/schemas/PopulationSubmissionData'
+            - $ref: '#/components/schemas/HistorySubmissionData'
+    PopulationSubmissionData:
+      type: object
+      required: [villageId, value, referenceDate, datePrecision]
+      properties:
+        villageId: { type: string }
+        value: { type: integer, minimum: 0 }
+        referenceDate: { type: string, format: date }
+        datePrecision: { type: string, enum: [year, month, day, decade, century] }
+    HistorySubmissionData:
+      type: object
+      required: [villageId, title, description, eventDate, datePrecision]
+      properties:
+        villageId: { type: string }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        eventDate: { type: string, format: date }
+        datePrecision: { type: string, enum: [year, month, day, decade, century] }
+    Review:
+      type: object
+      required: [id, status, reviewedBy, reviewedAt, reviewNote]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [verified, rejected, disputed] }
+        reviewedBy: { type: string }
+        reviewedAt: { type: string, format: date-time }
+        reviewNote: { type: string, nullable: true }
+    CreatedSource:
+      allOf:
+        - $ref: '#/components/schemas/SourceCreate'
+        - type: object
+          required: [id, createdBy, createdAt, author, publisher, url, publicationYear]
+          properties:
+            id: { type: string }
+            createdBy: { type: string }
+            createdAt: { type: string, format: date-time }
+            author: { type: string, nullable: true }
+            publisher: { type: string, nullable: true }
+            url: { type: string, format: uri, nullable: true }
+            publicationYear: { type: integer, nullable: true }
+    HistoricalEventPage:
       type: object
       required: [data, meta]
       properties:
         data:
           type: array
-          items: {}
-        meta:
-          $ref: '#/components/schemas/PaginationMeta'
+          items: { $ref: '#/components/schemas/HistoricalEvent' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    LandmarkPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Landmark' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    CulturalItemPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/CulturalItem' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    EconomicActivityPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/EconomicActivity' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    FacilityPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Facility' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    AuditPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Audit' }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+    SubmissionResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Submission' }
+    ReviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Review' }
+    CurrentUserResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PublicAuthUser' }
+    CreatedSourceResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/CreatedSource' }
     SourceSummary:
       type: object
       required: [id, title, type, publicationYear, author, updatedAt]

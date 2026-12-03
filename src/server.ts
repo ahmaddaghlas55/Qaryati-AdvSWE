@@ -18,7 +18,7 @@ async function start(): Promise<void> {
 }
 
 void start().catch(async (error: unknown) => {
-  logger.error({ err: error }, 'Qaryati API startup failed');
+  logger.error({ errorType: error instanceof Error ? error.constructor.name : 'Unknown' }, 'Qaryati API startup failed');
   process.exitCode = 1;
   await disconnectPrisma();
 });

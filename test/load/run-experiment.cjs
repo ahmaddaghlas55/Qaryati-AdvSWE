@@ -5,13 +5,17 @@ const os = require('node:os');
 const path = require('node:path');
 
 const [label, apiImage, first = '1', repetitions = '3'] = process.argv.slice(2);
-if (!/^(baseline|optimized|probe)$/.test(label ?? '') || !apiImage
+if (!/^(baseline|optimized|probe|update|read-before|read-after|search-profile)$/.test(label ?? '') || !apiImage
   || !/^[1-9]\d*$/.test(first) || !/^[1-9]\d*$/.test(repetitions)) {
-  throw new Error('Usage: node test/load/run-experiment.cjs baseline|optimized|probe API_IMAGE [FIRST_RUN] [RUN_COUNT]');
+  throw new Error('Usage: node test/load/run-experiment.cjs baseline|optimized|probe|update|read-before|read-after|search-profile API_IMAGE [FIRST_RUN] [RUN_COUNT]');
 }
 
 const root = path.resolve(__dirname, '../..');
-const results = path.join(__dirname, 'results', 'phase3');
+const searchProfileOnly = label === 'search-profile';
+const updatesOnly = label === 'update';
+const readsOnly = label === 'read-before' || label === 'read-after';
+let readThresholdFailed = false;
+const results = path.join(__dirname, 'results', updatesOnly || readsOnly || searchProfileOnly ? 'final-completion' : 'phase3');
 const postgresImage = 'postgres:17-alpine';
 const k6Image = 'grafana/k6:1.0.0';
 const measuredVus = 20;
@@ -63,6 +67,15 @@ const files = [
   'src/modules/villages/villages.prisma-repository.ts', 'package-lock.json',
   'test/integration/proposal-review-lifecycle.spec.ts',
 ];
+if (readsOnly && label === 'read-after') {
+  const lineage = 'src/shared/db/village-lineage.ts';
+  files.push(lineage);
+}
+if (searchProfileOnly) files.push('test/load/search-profile.cjs');
+if (updatesOnly) files.push(
+  'test/load/updates.k6.js', 'src/modules/submissions/submissions.prisma-repository.ts',
+  'src/modules/submissions/submissions.service.ts', 'src/modules/auth/auth.prisma-repository.ts',
+);
 const firstArtifact = label === 'probe' ? 'reporting-probe-runtime' : label + '-' + first + '-metadata';
 if (fs.existsSync(path.join(results, firstArtifact + '.json'))) {
   throw new Error('Refusing to overwrite evidence: ' + firstArtifact);
@@ -106,6 +119,44 @@ function experiment(runNumber) {
       "'auditTriggers', (SELECT json_object_agg(tgname,tgenabled) FROM pg_trigger WHERE tgrelid='audit_log'::regclass AND NOT tgisinternal));"));
   }
 
+  function reconcileUpdates(stage, vus, successfulRequests) {
+    const state = JSON.parse(psql(`
+      WITH drafts AS (
+        SELECT v.* FROM villages v JOIN app_users u ON u.id = v.created_by
+        WHERE slug LIKE 'update-${stage}-%' AND u.email = 'benchmark@example.test'
+      ), audited AS (
+        SELECT a.* FROM audit_log a JOIN drafts d ON a.entity_id = d.id
+        WHERE a.entity_type = 'village'
+      )
+      SELECT json_build_object(
+        'drafts', (SELECT count(*) FROM drafts),
+        'distinctDrafts', (SELECT count(DISTINCT slug) FROM drafts),
+        'pendingWithSource', (SELECT count(*) FROM drafts
+          WHERE status = 'proposed' AND supersedes_id IS NULL
+            AND source_id = 900001 AND deleted_at IS NULL),
+        'created', (SELECT count(*) FROM audited WHERE action = 'submission.created'),
+        'updated', (SELECT count(*) FROM audited WHERE action = 'submission.updated'),
+        'validAudits', (SELECT count(*) FROM audited a JOIN drafts d ON d.id = a.entity_id
+          WHERE a.action = 'submission.updated' AND a.actor_id = d.created_by
+            AND a.new_value->>'status' = 'proposed' AND a.new_value->>'sourceId' = '900001'
+            AND a.new_value->'data'->>'overview' LIKE 'update-${stage}-%'),
+        'distinctUpdates', (SELECT count(DISTINCT new_value->'data'->>'overview')
+          FROM audited WHERE action = 'submission.updated'),
+        'latestConsistent', (SELECT count(*) FROM drafts d WHERE d.overview = (
+          SELECT a.new_value->'data'->>'overview' FROM audited a
+          WHERE a.entity_id = d.id AND a.action = 'submission.updated' ORDER BY a.id DESC LIMIT 1
+        ))
+      );
+    `));
+    if (state.drafts !== vus || state.distinctDrafts !== vus || state.pendingWithSource !== vus
+      || state.created !== vus || state.updated !== successfulRequests
+      || state.validAudits !== successfulRequests || state.distinctUpdates !== successfulRequests
+      || state.latestConsistent !== vus) {
+      throw new Error('Authenticated update reconciliation failed: ' + JSON.stringify(state));
+    }
+    return state;
+  }
+
   function stats() {
     return JSON.parse(psql("SELECT coalesce(json_agg(s),'[]'::json) FROM (SELECT query,calls," +
       "total_exec_time,mean_exec_time,shared_blks_hit,shared_blks_read,temp_blks_written " +
@@ -132,7 +183,8 @@ function experiment(runNumber) {
     if (fs.existsSync(path.join(results, summaryName))) throw new Error('Runtime summary already exists');
     const initialDataset = counters();
     const startedAt = new Date().toISOString();
-    const processResult = k6(scenario === 'read' ? 'villages.k6.js' : 'submissions.k6.js', [
+    const scenarioScripts = { read: 'villages.k6.js', write: 'submissions.k6.js', update: 'updates.k6.js' };
+    const processResult = k6(scenarioScripts[scenario], [
       '-e', 'BENCH_ADDED_VILLAGES=' + syntheticVillages,
       '-e', 'BENCH_VUS=' + measuredVus, '-e', 'BENCH_DURATION=' + measuredDuration,
       '-e', 'BENCH_WARMUP=' + Number(warmup), '-e', 'SUMMARY_PATH=/out/' + summaryName,
@@ -161,6 +213,18 @@ function experiment(runNumber) {
       if (inserted !== successfulRequests || auditDelta !== inserted
         || (!warmup && finalDataset.measuredProposalAudits !== inserted)) {
         throw new Error('Expected exactly one new proposal and audit row per successful write: ' + base);
+      }
+    }
+    if (readsOnly && checks.some((check) => check.fails !== 0)) {
+      throw new Error('A read response contract check failed: ' + base);
+    }
+    if (readsOnly && processResult.status !== 0) readThresholdFailed = true;
+    if (scenario === 'update') {
+      const state = reconcileUpdates(stage, warmup ? 6 : measuredVus, successfulRequests);
+      json(base + '-reconciliation', state);
+      if (processResult.status !== 0 || checks.some((check) => check.fails !== 0)
+        || initialDataset.publicVillages !== finalDataset.publicVillages) {
+        throw new Error('An update threshold, schema check or public-state invariant failed: ' + base);
       }
     }
     if (warmup && (failedRequests !== 0 || requests !== (scenario === 'read' ? 120 : 30))) {
@@ -199,9 +263,19 @@ function experiment(runNumber) {
       || initialDataset.auditTriggers.audit_no_truncate !== 'O') {
       throw new Error('Unexpected initial data or audit protections');
     }
+    const imageSourceSha256 = JSON.parse(docker(['exec', api, 'node', '-e',
+        "const fs=require('node:fs'), crypto=require('node:crypto'); console.log(JSON.stringify(Object.fromEntries(process.argv.slice(1).map(file=>[file,crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')]))));",
+        ...files.filter((file) => file.startsWith('src/') || file === 'package-lock.json'),
+      ]));
     json(run + '-metadata', {
       revision: git(['rev-parse', 'HEAD']),
       workingTree: git(['status', '--short', '--untracked-files=no']),
+      checkoutHashesReferToImageSource: Object.entries(imageSourceSha256)
+        .every(([file, digest]) => hash(file) === digest),
+      imageSourceSha256,
+      imageMigrationSha256: JSON.parse(docker(['exec', api, 'node', '-e',
+        "const fs=require('node:fs'), crypto=require('node:crypto'); console.log(JSON.stringify(Object.fromEntries(fs.readdirSync('prisma/migrations',{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>{const file='prisma/migrations/'+entry.name+'/migration.sql';return [entry.name,crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')]}))));",
+      ])),
       sourceAndScriptSha256: Object.fromEntries(files.map((file) => [file, hash(file)])),
       images: Object.fromEntries([postgresImage, k6Image, apiImage].map((image) =>
         [image, docker(['image', 'inspect', '--format', '{{.Id}}', image])])),
@@ -218,10 +292,22 @@ function experiment(runNumber) {
       initialDataset,
     });
 
+    if (updatesOnly) {
+      measure('update', true);
+      psql('SELECT pg_stat_statements_reset();');
+      measure('update', false);
+      return;
+    }
+    if (searchProfileOnly) {
+      const { searchProbe } = require('./search-profile.cjs');
+      searchProbe(psql, JSON.parse(docker(['exec', api, 'node', 'test/load/profile.cjs'])), run);
+      return;
+    }
     measure('read', true);
     json(run + '-plans', JSON.parse(docker(['exec', api, 'node', 'test/load/profile.cjs'])));
     psql('SELECT pg_stat_statements_reset();');
     measure('read', false);
+    if (readsOnly) return;
     measure('write', true);
     psql('SELECT pg_stat_statements_reset();');
     measure('write', false);
@@ -234,3 +320,4 @@ function experiment(runNumber) {
 for (let run = Number(first); run < Number(first) + (label === 'probe' ? 1 : Number(repetitions)); run++) {
   experiment(run);
 }
+if (readThresholdFailed) process.exitCode = 1;

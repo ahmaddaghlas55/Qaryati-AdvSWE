@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
+import { villageFactIds } from '../../shared/db/village-lineage';
+
 import type {
   EconomicActivityCategory,
   EconomicActivitySummary,
@@ -43,7 +45,7 @@ export class PrismaEconomyRepository implements EconomyRepository {
     args: FindEconomyPageArgs,
   ): Promise<{ items: EconomicActivitySummary[]; totalItems: number }> {
     const where = {
-      villageId: BigInt(args.villageId),
+      villageId: { in: await villageFactIds(this.prisma, BigInt(args.villageId)) },
       status: 'verified',
       deletedAt: null,
     };
@@ -82,7 +84,7 @@ export class PrismaEconomyRepository implements EconomyRepository {
     args: FindEconomyPageArgs,
   ): Promise<{ items: FacilitySummary[]; totalItems: number }> {
     const where = {
-      villageId: BigInt(args.villageId),
+      villageId: { in: await villageFactIds(this.prisma, BigInt(args.villageId)) },
       status: 'verified',
       deletedAt: null,
     };

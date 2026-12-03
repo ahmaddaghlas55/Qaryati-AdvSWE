@@ -1,0 +1,79 @@
+{
+  "revision": "bff59a5b6728bbb578a3c85542739f2be18b7625",
+  "workingTree": "M .gitignore\n M README.md\n M docs/adr/0012-api-documentation-tool.md\n M docs/api/openapi.yaml\n M docs/architecture.md\n M docs/auth-security.md\n M docs/domain-workflows.md\n M package-lock.json\n M package.json\n M src/app.ts\n M src/config/env.ts\n M src/config/index.ts\n M src/modules/audit/audit.routes.ts\n M src/modules/auth/auth.crypto.ts\n M src/modules/auth/auth.repository.ts\n M src/modules/auth/auth.schemas.ts\n M src/modules/auth/auth.service.ts\n M src/modules/auth/authorization.policies.ts\n M src/modules/economy/economy.prisma-repository.ts\n M src/modules/governorates/governorates.prisma-repository.ts\n M src/modules/heritage/heritage.prisma-repository.ts\n M src/modules/history/history.prisma-repository.ts\n M src/modules/population/population.prisma-repository.ts\n M src/modules/population/population.schemas.ts\n M src/modules/submissions/submissions.prisma-repository.ts\n M src/modules/submissions/submissions.routes.ts\n M src/modules/submissions/submissions.schemas.ts\n M src/modules/submissions/submissions.service.spec.ts\n M src/modules/submissions/submissions.service.ts\n M src/modules/verification/verification.prisma-repository.ts\n M src/modules/verification/verification.routes.ts\n M src/modules/villages/villages.names.prisma-repository.ts\n M src/modules/villages/villages.prisma-repository.ts\n M src/server.ts\n M src/shared/auth/auth-actor.ts\n M src/shared/auth/authorization.ts\n M src/shared/http/error-handler.ts\n M src/shared/logging/logger.ts\n M test/integration/proposal-review-lifecycle.spec.ts\n M test/integration/public-api.spec.ts\n M test/integration/review-audit.spec.ts\n M test/load/profile.cjs\n M test/load/run-experiment.cjs",
+  "checkoutHashesReferToImageSource": false,
+  "imageSourceSha256": {
+    "src/modules/villages/villages.prisma-repository.ts": "61c3568a61d8ed9bb59947e8594a6e2e339ec6b8dd2954d93cdadd593d791a74",
+    "package-lock.json": "c56ef1a939a7e17ce4e6122bb93210dd97710f3c2271735a9499939d0925e4ba",
+    "src/shared/db/village-lineage.ts": "c86393346b63ab607244a79bac8221c3b9d45e91639a35b1a26d0b7938f02a60"
+  },
+  "sourceAndScriptSha256": {
+    "test/load/villages.k6.js": "d67b4a29d8b2b304d8a7650260afe71bb6d275ba10e989ed7fa4963da75978ee",
+    "test/load/submissions.k6.js": "5c05316c967c63ea59548cb58e1bf13b800f08c60f4d796805d2b254eea643c7",
+    "test/load/summary.js": "38ce6a14ae54361a2bcf6d679ad8df70a85b1cdd674d814d918d31b82f19ebdc",
+    "test/load/server.ts": "81536054d4edb57af8015b4e02fe4d54907d48c7c82578b7cee9a434ebb94d16",
+    "test/load/dataset.sql": "6fbb2ffc44ae09ab2fb5006c88a2a5236355023342ba3752e030af7041f3c65e",
+    "test/load/profile.cjs": "6972ddf1fa3af95e5753d598d92bf6389d31a1b115834f547c8b970c0c2b924d",
+    "test/load/run-experiment.cjs": "f5a923acd358008f777bd5bc4a2206e9809208feba34093106591d6fc3381d9d",
+    "test/load/reporting-probe.k6.js": "0f577adc48193bffcac3a7a6bf3d128d896ad95d4dcc400c85c36435456436c2",
+    "src/modules/villages/villages.prisma-repository.ts": "26ed6b189d6118e9412fef016ad0241a45e567e31091497e930875e7ef96f585",
+    "package-lock.json": "c56ef1a939a7e17ce4e6122bb93210dd97710f3c2271735a9499939d0925e4ba",
+    "test/integration/proposal-review-lifecycle.spec.ts": "357e293b9760870c87be6785076743a406a40a4bb31412a67d548c2f7c103fd1",
+    "src/shared/db/village-lineage.ts": "c86393346b63ab607244a79bac8221c3b9d45e91639a35b1a26d0b7938f02a60"
+  },
+  "images": {
+    "postgres:17-alpine": "sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb",
+    "grafana/k6:1.0.0": "sha256:f21270290d702cbf0a7d6ba5d7ed100b63bcb233b558b885ed787547b3488279",
+    "qaryati-final-completion:final": "sha256:bc9251ad3fc8e10e07c9f70dd3bf4bc0160d558e79ce104f4d664e8444a2ee1e"
+  },
+  "windows": {
+    "version": "Windows 10 Pro",
+    "release": "10.0.19045",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "logicalCpus": 16,
+    "memoryBytes": 16869548032
+  },
+  "docker": "29.9.2 Docker Desktop CPUs=16 RAM=8174567424",
+  "node": "v22.23.4",
+  "database": {
+    "identity": "qaryati_test|qaryati_test|public|55434",
+    "isolation": "none|{\"/var/lib/postgresql/data\":\"\"}",
+    "version": "17.11",
+    "sharedBuffers": "128MB",
+    "workMem": "4MB"
+  },
+  "k6": "k6 v1.0.0 (commit/41b4984b75-dirty, go1.24.2, linux/amd64)",
+  "config": {
+    "measuredVus": 20,
+    "measuredDuration": "20s",
+    "warmupVus": 6,
+    "warmupIterationsPerVu": 5,
+    "logging": "silent",
+    "benchmarkRateLimitPerWindow": 100000,
+    "authRateLimitPerWindow": 10,
+    "rateLimitWindowMs": 60000,
+    "accessTtl": "15m",
+    "geocoding": "disabled via unreachable loopback"
+  },
+  "initialDataset": {
+    "villages": 16606,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 0,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  }
+}
