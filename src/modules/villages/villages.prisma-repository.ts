@@ -97,31 +97,42 @@ export class PrismaVillageRepository implements VillageRepository {
           ${searchFilter}
       `),
       this.prisma.$queryRaw<VillageRow[]>(Prisma.sql`
+        WITH page AS MATERIALIZED (
+          SELECT v.id, v.slug, v.municipality, v.updated_at,
+                 g.slug AS governorate_slug,
+                 g.name_ar AS governorate_name_ar,
+                 g.name_en AS governorate_name_en
+          FROM villages v
+          INNER JOIN governorates g ON g.id = v.governorate_id
+          WHERE v.status = ${query.status}
+            AND v.deleted_at IS NULL
+            ${governorateFilter}
+            ${searchFilter}
+          ORDER BY ${orderBy}
+          OFFSET ${query.skip}
+          LIMIT ${query.take}
+        )
         SELECT
           v.slug,
-          MAX(vn.value) FILTER (WHERE vn.language = 'ar') AS name_ar,
-          MAX(vn.value) FILTER (WHERE vn.language = 'en') AS name_en,
-          g.slug AS governorate_slug,
-          g.name_ar AS governorate_name_ar,
-          g.name_en AS governorate_name_en,
+          names.name_ar,
+          names.name_en,
+          v.governorate_slug,
+          v.governorate_name_ar,
+          v.governorate_name_en,
           v.municipality,
           v.updated_at
-        FROM villages v
-        INNER JOIN governorates g ON g.id = v.governorate_id
-        LEFT JOIN village_names vn
-          ON vn.village_id = v.id
-          AND vn.is_current = TRUE
-          AND vn.type = 'official'
-          AND vn.status = 'verified'
-          AND vn.deleted_at IS NULL
-        WHERE v.status = ${query.status}
-          AND v.deleted_at IS NULL
-          ${governorateFilter}
-          ${searchFilter}
-        GROUP BY v.id, v.slug, g.slug, g.name_ar, g.name_en, v.municipality, v.updated_at
+        FROM page v
+        LEFT JOIN LATERAL (
+          SELECT MAX(vn.value) FILTER (WHERE vn.language = 'ar') AS name_ar,
+                 MAX(vn.value) FILTER (WHERE vn.language = 'en') AS name_en
+          FROM village_names vn
+          WHERE vn.village_id = v.id
+            AND vn.is_current = TRUE
+            AND vn.type = 'official'
+            AND vn.status = 'verified'
+            AND vn.deleted_at IS NULL
+        ) names ON TRUE
         ORDER BY ${orderBy}
-        OFFSET ${query.skip}
-        LIMIT ${query.take}
       `),
     ]);
 

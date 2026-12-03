@@ -1,0 +1,36 @@
+{
+  "http_req_failed": {
+    "thresholds": {
+      "rate<0.1": {
+        "ok": false
+      },
+      "rate<0.9": {
+        "ok": true
+      }
+    },
+    "type": "rate",
+    "contains": "default",
+    "values": {
+      "rate": 0.25,
+      "passes": 1,
+      "fails": 3
+    }
+  },
+  "http_reqs": {
+    "values": {
+      "count": 4,
+      "rate": 53.03727642765939
+    },
+    "type": "counter",
+    "contains": "default"
+  },
+  "checks": [
+    {
+      "passes": 4,
+      "fails": 0,
+      "name": "health returns 200",
+      "path": "::health returns 200",
+      "id": "e541dcf719b124ee8f73cfb91a5bbf45"
+    }
+  ]
+}

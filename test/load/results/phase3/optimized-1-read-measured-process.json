@@ -1,0 +1,178 @@
+{
+  "startedAt": "2026-12-03T13:04:53.669Z",
+  "finishedAt": "2026-12-03T13:05:15.315Z",
+  "status": 0,
+  "signal": null,
+  "stdout": "",
+  "stderr": "",
+  "initialDataset": {
+    "villages": 16606,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 0,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  },
+  "finalDataset": {
+    "villages": 16606,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 0,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  },
+  "dbStats": [
+    {
+      "query": "SELECT COUNT(*)::bigint AS total_items\n        FROM villages v\n        INNER JOIN governorates g ON g.id = v.governorate_id\n        WHERE v.status = $1\n          AND v.deleted_at IS NULL\n          \n          \n          AND (\n            v.slug ILIKE $2\n            OR v.municipality ILIKE $3\n            OR EXISTS (\n              SELECT 1\n              FROM village_names vn_search\n              WHERE vn_search.village_id = v.id\n                AND vn_search.deleted_at IS NULL\n                AND vn_search.status IN ('verified', 'superseded')\n                AND (\n                  vn_search.value ILIKE $4\n                  OR vn_search.value_normalized ILIKE $5\n                )\n            )\n          )",
+      "calls": 350,
+      "total_exec_time": 25984.75683200001,
+      "mean_exec_time": 74.24216237714288,
+      "shared_blks_hit": 366524,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "WITH page AS MATERIALIZED (\n          SELECT v.id, v.slug, v.municipality, v.updated_at,\n                 g.slug AS governorate_slug,\n                 g.name_ar AS governorate_name_ar,\n                 g.name_en AS governorate_name_en\n          FROM villages v\n          INNER JOIN governorates g ON g.id = v.governorate_id\n          WHERE v.status = $1\n            AND v.deleted_at IS NULL\n            \n            \n          AND (\n            v.slug ILIKE $2\n            OR v.municipality ILIKE $3\n            OR EXISTS (\n              SELECT 1\n              FROM village_names vn_search\n              WHERE vn_search.village_id = v.id\n                AND vn_search.deleted_at IS NULL\n                AND vn_search.status IN ('verified', 'superseded')\n                AND (\n                  vn_search.value ILIKE $4\n                  OR vn_search.value_normalized ILIKE $5\n                )\n            )\n          )\n        \n          ORDER BY v.slug ASC\n          OFFSET $6\n          LIMIT $7\n        )\n        SELECT\n          v.slug,\n          names.name_ar,\n          names.name_en,\n          v.governorate_slug,\n          v.governorate_name_ar,\n          v.governorate_name_en,\n          v.municipality,\n          v.updated_at\n        FROM page v\n        LEFT JOIN LATERAL (\n          SELECT MAX(vn.value) FILTER (WHERE vn.language = 'ar') AS name_ar,\n                 MAX(vn.value) FILTER (WHERE vn.language = 'en') AS name_en\n          FROM village_names vn\n          WHERE vn.village_id = v.id\n            AND vn.is_current = TRUE\n            AND vn.type = 'official'\n            AND vn.status = 'verified'\n            AND vn.deleted_at IS NULL\n        ) names ON TRUE\n        ORDER BY v.slug ASC",
+      "calls": 350,
+      "total_exec_time": 17285.652575999997,
+      "mean_exec_time": 49.387578788571396,
+      "shared_blks_hit": 294053,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "WITH page AS MATERIALIZED (\n          SELECT v.id, v.slug, v.municipality, v.updated_at,\n                 g.slug AS governorate_slug,\n                 g.name_ar AS governorate_name_ar,\n                 g.name_en AS governorate_name_en\n          FROM villages v\n          INNER JOIN governorates g ON g.id = v.governorate_id\n          WHERE v.status = $1\n            AND v.deleted_at IS NULL\n            AND g.slug = $2\n            \n          ORDER BY v.updated_at DESC, v.slug ASC\n          OFFSET $3\n          LIMIT $4\n        )\n        SELECT\n          v.slug,\n          names.name_ar,\n          names.name_en,\n          v.governorate_slug,\n          v.governorate_name_ar,\n          v.governorate_name_en,\n          v.municipality,\n          v.updated_at\n        FROM page v\n        LEFT JOIN LATERAL (\n          SELECT MAX(vn.value) FILTER (WHERE vn.language = $5) AS name_ar,\n                 MAX(vn.value) FILTER (WHERE vn.language = $6) AS name_en\n          FROM village_names vn\n          WHERE vn.village_id = v.id\n            AND vn.is_current = $7\n            AND vn.type = $8\n            AND vn.status = $9\n            AND vn.deleted_at IS NULL\n        ) names ON $10\n        ORDER BY v.updated_at DESC, v.slug ASC",
+      "calls": 349,
+      "total_exec_time": 1741.2455730000008,
+      "mean_exec_time": 4.989242329512897,
+      "shared_blks_hit": 119893,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT COUNT(*)::bigint AS total_items\n        FROM villages v\n        INNER JOIN governorates g ON g.id = v.governorate_id\n        WHERE v.status = $1\n          AND v.deleted_at IS NULL",
+      "calls": 349,
+      "total_exec_time": 1298.4961710000014,
+      "mean_exec_time": 3.720619401146126,
+      "shared_blks_hit": 101753,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "WITH page AS MATERIALIZED (\n          SELECT v.id, v.slug, v.municipality, v.updated_at,\n                 g.slug AS governorate_slug,\n                 g.name_ar AS governorate_name_ar,\n                 g.name_en AS governorate_name_en\n          FROM villages v\n          INNER JOIN governorates g ON g.id = v.governorate_id\n          WHERE v.status = $1\n            AND v.deleted_at IS NULL\n            \n            \n          ORDER BY v.slug ASC\n          OFFSET $2\n          LIMIT $3\n        )\n        SELECT\n          v.slug,\n          names.name_ar,\n          names.name_en,\n          v.governorate_slug,\n          v.governorate_name_ar,\n          v.governorate_name_en,\n          v.municipality,\n          v.updated_at\n        FROM page v\n        LEFT JOIN LATERAL (\n          SELECT MAX(vn.value) FILTER (WHERE vn.language = 'ar') AS name_ar,\n                 MAX(vn.value) FILTER (WHERE vn.language = 'en') AS name_en\n          FROM village_names vn\n          WHERE vn.village_id = v.id\n            AND vn.is_current = TRUE\n            AND vn.type = 'official'\n            AND vn.status = 'verified'\n            AND vn.deleted_at IS NULL\n        ) names ON TRUE\n        ORDER BY v.slug ASC",
+      "calls": 349,
+      "total_exec_time": 1048.0038609999992,
+      "mean_exec_time": 3.0028763925501445,
+      "shared_blks_hit": 86554,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT COUNT(*)::bigint AS total_items\n        FROM villages v\n        INNER JOIN governorates g ON g.id = v.governorate_id\n        WHERE v.status = $1\n          AND v.deleted_at IS NULL\n          AND g.slug = $2",
+      "calls": 349,
+      "total_exec_time": 619.0170829999995,
+      "mean_exec_time": 1.7736879169054427,
+      "shared_blks_hit": 98761,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT\n        v.slug,\n        MAX(vn.value) FILTER (WHERE vn.language = 'ar') AS name_ar,\n        MAX(vn.value) FILTER (WHERE vn.language = 'en') AS name_en,\n        g.slug AS governorate_slug,\n        g.name_ar AS governorate_name_ar,\n        g.name_en AS governorate_name_en,\n        v.municipality,\n        v.overview,\n        v.elevation_m,\n        v.area_km2,\n        v.updated_at\n      FROM villages v\n      INNER JOIN governorates g ON g.id = v.governorate_id\n      LEFT JOIN village_names vn\n        ON vn.village_id = v.id\n        AND vn.is_current = TRUE\n        AND vn.type = 'official'\n        AND vn.status = 'verified'\n        AND vn.deleted_at IS NULL\n      WHERE v.slug = $1\n        AND v.status = $2\n        AND v.deleted_at IS NULL\n      GROUP BY\n        v.id, v.slug, g.slug, g.name_ar, g.name_en, v.municipality,\n        v.overview, v.elevation_m, v.area_km2, v.updated_at",
+      "calls": 350,
+      "total_exec_time": 39.53042999999999,
+      "mean_exec_time": 0.11294408571428566,
+      "shared_blks_hit": 2475,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT json_build_object($1, (SELECT count(*) FROM villages), $2, (SELECT count(*) FROM village_names), $3, (SELECT count(*) FROM villages v JOIN governorates g ON g.id=v.governorate_id WHERE v.status=$4 AND v.deleted_at IS NULL), $5, (SELECT json_object_agg(slug,n) FROM (SELECT g.slug,count(*) n FROM villages v JOIN governorates g ON g.id=v.governorate_id WHERE v.status=$6 AND v.deleted_at IS NULL GROUP BY g.slug ORDER BY g.slug) q), $7, (SELECT count(*) FROM villages WHERE slug LIKE $8 AND status=$9), $10, (SELECT count(*) FROM villages WHERE slug LIKE $11 AND status=$12), $13, (SELECT count(*) FROM audit_log WHERE action=$14), $15, (SELECT count(*) FROM audit_log a JOIN villages v ON a.entity_id=v.id WHERE a.action=$16 AND v.slug LIKE $17), $18, (SELECT json_object_agg(tgname,tgenabled) FROM pg_trigger WHERE tgrelid=$19::regclass AND NOT tgisinternal))",
+      "calls": 2,
+      "total_exec_time": 16.360653999999997,
+      "mean_exec_time": 8.180326999999998,
+      "shared_blks_hit": 2322,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT gr.place_name_ar, gr.place_name_en, gr.place_type, gr.relation,\n               rv.slug AS related_village_slug\n        FROM geographic_relations gr\n        INNER JOIN villages v ON v.id = gr.village_id\n        LEFT JOIN villages rv ON rv.id = gr.related_village_id\n        WHERE v.slug = $1\n          AND v.status = $2\n          AND v.deleted_at IS NULL\n          AND gr.status = 'verified'\n          AND gr.deleted_at IS NULL\n        ORDER BY gr.id ASC",
+      "calls": 350,
+      "total_exec_time": 14.474779999999999,
+      "mean_exec_time": 0.0413565142857143,
+      "shared_blks_hit": 15,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT vl.latitude, vl.longitude, vl.description, vl.origin\n        FROM village_locations vl\n        INNER JOIN villages v ON v.id = vl.village_id\n        WHERE v.slug = $1\n          AND v.status = $2\n          AND v.deleted_at IS NULL\n          AND vl.status = 'verified'\n          AND vl.deleted_at IS NULL\n        ORDER BY vl.updated_at DESC, vl.id ASC",
+      "calls": 350,
+      "total_exec_time": 12.604237000000003,
+      "mean_exec_time": 0.03601210571428569,
+      "shared_blks_hit": 30,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "COMMIT",
+      "calls": 1048,
+      "total_exec_time": 2.4195629999999992,
+      "mean_exec_time": 0.0023087433206106876,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "BEGIN",
+      "calls": 1048,
+      "total_exec_time": 1.5589219999999917,
+      "mean_exec_time": 0.0014875209923664117,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT $1",
+      "calls": 10,
+      "total_exec_time": 0.07430400000000001,
+      "mean_exec_time": 0.0074304,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    },
+    {
+      "query": "SELECT pg_stat_statements_reset()",
+      "calls": 1,
+      "total_exec_time": 0.057404000000000004,
+      "mean_exec_time": 0.057404000000000004,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks_written": 0
+    }
+  ]
+}
