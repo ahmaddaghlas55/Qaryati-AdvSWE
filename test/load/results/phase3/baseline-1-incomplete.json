@@ -1,0 +1,10 @@
+{
+  "experimentExitCode": 1,
+  "stage": "query profiling after the read warm-up",
+  "observedError": "docker exec failed: Could not profile the benchmark read queries",
+  "diagnosis": "The separate Node profiling process needed to derive the Prisma DATABASE_URL from TEST_DATABASE_URL using configureTestEnvironment(), just as the benchmark server does.",
+  "measuredReadRun": false,
+  "measuredWriteRun": false,
+  "evidence": ["baseline-1-metadata.json", "baseline-1-read-warmup-runtime.json", "baseline-1-read-warmup-process.json"],
+  "includedInComparison": false
+}

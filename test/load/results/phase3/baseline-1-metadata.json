@@ -1,0 +1,72 @@
+{
+  "revision": "de35599dbb4e1213054399d2a232f4a316f32447",
+  "workingTree": "M package-lock.json\n M test/integration/proposal-review-lifecycle.spec.ts\n M test/load/submissions.k6.js\n M test/load/villages.k6.js",
+  "sourceAndScriptSha256": {
+    "test/load/villages.k6.js": "7f0f3e197dedf48b5a1fc4f5ed05a61dd9fd40be00279c91130aa2fe2848f531",
+    "test/load/submissions.k6.js": "5c05316c967c63ea59548cb58e1bf13b800f08c60f4d796805d2b254eea643c7",
+    "test/load/summary.js": "05e0f206cb60c228a6a8acbfa4cdf8ea978201e7594cb588a923e301b1e01ab5",
+    "test/load/server.ts": "81536054d4edb57af8015b4e02fe4d54907d48c7c82578b7cee9a434ebb94d16",
+    "test/load/dataset.sql": "5516fab83629618a0e14a7d9154e08b325792f3bca8b7a7f16990227ca4db881",
+    "test/load/profile.cjs": "2a1dc90a36a6db844054e3b2c00962f6416e9bc782f85618ccbba82473d97ddd",
+    "test/load/run-experiment.cjs": "3c35d9f1dd948bb7670cbc4dd90cb706bcff4ff965f427edfa812ad7bdfbb352",
+    "test/load/reporting-probe.k6.js": "54d2e563b9f07db1fbe9d24e77a1a4fa18a98a867b9b0aa820831f615e3e5370",
+    "src/modules/villages/villages.prisma-repository.ts": "9e813ab657e7c3863f7bd2da1984f3a7121517559cf34c77f02500fe593eada9",
+    "package-lock.json": "3aebfbc37bd76b7c2936dc46e0c5ec120b65372b0831052776d915a8ce94d39d",
+    "test/integration/proposal-review-lifecycle.spec.ts": "ac7218e6ab37efc98f25b249bc36e493ef4907756fde3937e69c401614ffc563"
+  },
+  "images": {
+    "postgres:17-alpine": "sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb",
+    "grafana/k6:1.0.0": "sha256:f21270290d702cbf0a7d6ba5d7ed100b63bcb233b558b885ed787547b3488279",
+    "qaryati-phase3-baseline:de35599": "sha256:04a70600216a20e3817b311321d12ee84e1c2e974b1032fee926f1225cc989a2"
+  },
+  "windows": {
+    "version": "Windows 10 Pro",
+    "release": "10.0.19045",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12500H",
+    "logicalCpus": 16,
+    "memoryBytes": 16869548032
+  },
+  "docker": "29.9.2 Docker Desktop CPUs=16 RAM=8174567424",
+  "node": "v22.23.4",
+  "database": {
+    "identity": "qaryati_test|qaryati_test|public|55434",
+    "isolation": "none|{\"/var/lib/postgresql/data\":\"\"}",
+    "version": "17.11",
+    "sharedBuffers": "128MB",
+    "workMem": "4MB"
+  },
+  "k6": "k6 v1.0.0 (commit/41b4984b75-dirty, go1.24.2, linux/amd64)",
+  "config": {
+    "measuredVus": 20,
+    "measuredDuration": "20s",
+    "warmupVus": 6,
+    "warmupIterationsPerVu": 5,
+    "logging": "silent",
+    "benchmarkRateLimitPerWindow": 100000,
+    "authRateLimitPerWindow": 10,
+    "rateLimitWindowMs": 60000,
+    "accessTtl": "15m",
+    "geocoding": "disabled via unreachable loopback"
+  },
+  "initialDataset": {
+    "villages": 16606,
+    "villageNames": 37410,
+    "publicVillages": 16000,
+    "publicByGovernorate": {
+      "fixture-north": 6105,
+      "fixture-south": 6145,
+      "synthetic-gov-1": 750,
+      "synthetic-gov-2": 750,
+      "synthetic-gov-3": 750,
+      "synthetic-gov-4": 1500
+    },
+    "warmupProposals": 0,
+    "measuredProposals": 0,
+    "proposalAudits": 0,
+    "measuredProposalAudits": 0,
+    "auditTriggers": {
+      "audit_no_update_delete": "O",
+      "audit_no_truncate": "O"
+    }
+  }
+}

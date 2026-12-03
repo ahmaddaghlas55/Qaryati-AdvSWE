@@ -161,6 +161,28 @@ describe('Public API against PostgreSQL', () => {
       expect(body.data[0].governorate.slug).toBe('fixture-north');
     });
 
+    it('paginates name matches and returns only current official display names', async () => {
+      const { body } = await api.get(villages)
+        .query({ search: 'Fixture Village', governorate: 'fixture-north', page: 2, pageSize: 2 })
+        .expect(200);
+      expect(body.meta).toEqual({ page: 2, pageSize: 2, totalItems: 104, totalPages: 52 });
+      expect(slugs(body.data)).toEqual(['fixture-village-0003', 'fixture-village-0005']);
+
+      for (const search of ['Superseded Name', 'Fixture Municipality']) {
+        const { body: matches } = await api.get(villages).query({ search }).expect(200);
+        expect(matches.meta.totalItems).toBe(1);
+        expect(slugs(matches.data)).toEqual(['fixture-village-0001']);
+        expect(matches.data[0].name.en).toBe('Fixture Village 0001');
+      }
+
+      for (const search of ['Deleted Name', 'Proposed Name', 'Name on Proposed Village']) {
+        await api.get(villages).query({ search }).expect(200, {
+          data: [],
+          meta: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+        });
+      }
+    });
+
     it('filters by governorate and returns an empty page for a filter with no matches', async () => {
       const { body } = await api
         .get(villages)

@@ -1,6 +1,218 @@
 # Performance testing
 
-## Current measurements: 2026-12-02
+## Controlled before/after experiment: 2026-12-03
+
+The Phase 3 experiment measures public village listing, village detail,
+governorate-filtered listing, search, and authenticated proposal creation. The
+production change is confined to the village list query in
+`PrismaVillageRepository.findPage`. The evidence is under
+[`test/load/results/phase3/`](../test/load/results/phase3/).
+
+### Environment and protocol
+
+- Windows 10 Pro build 19045, Intel Core i5-12500H, 12 physical and 16 logical
+  cores, approximately 15.7 GiB visible RAM. Docker Desktop 29.9.2 reported
+  16 logical CPUs and 7.61 GiB allocated. Both images used Node 22.23.4,
+  PostgreSQL 17.11 and k6 1.0.0. PostgreSQL used 128 MB shared buffers and
+  4 MB work memory. Every run records image IDs, the source revision, and
+  the test script and application source SHA-256 hashes.
+- Each paired run starts with a new PostgreSQL database on tmpfs. PostgreSQL,
+  the API, and k6 share one private network namespace with loopback only and
+  no published ports. The runner verifies the database, role, schema and
+  port before migrating. It removes only that run's containers afterward.
+- The base integration fixtures plus the deterministic performance dataset
+  give 16,606 village rows, 16,000 public villages, 37,410 name rows and seven
+  governorates, including the empty base governorate. The north and south
+  filters match 6,105 and 6,145 public villages. The extra dataset includes
+  two current official names per added village, superseded names, proposals
+  and soft-deleted villages. The integration suite uses its original fixtures.
+- Each workload has a separate fixed warm-up of six VUs with five iterations
+  each. A read iteration makes four requests and sleeps for one second.
+  Before every measured write run, the database has exactly 30 warm-up
+  proposals and their audit rows. The measured write slug namespace differs
+  from the warm-up namespace. The runner verifies the counts of successful
+  requests, inserted proposals and audit rows against each other.
+- Each measurement uses 20 constant VUs for 20 seconds, plus completion of
+  requests already in flight. A shorter interval than the historical
+  five-minute runs allowed three repeats per version while preserving the
+  four-route read mix and the full authenticated write path. Requests in k6
+  setup are counted separately. Log level is silent, the access TTL is 15
+  minutes, and the benchmark-only general rate limit is 100,000 per 60 seconds.
+  The authentication limit remains 10 per 60 seconds. No route calls Nominatim.
+
+### Validating the k6 output
+
+The [reporting probe](../test/load/results/phase3/reporting-probe-runtime.json)
+issued four requests. One failed the configured HTTP response classifier, all
+four status checks passed, `http_req_failed=0.25`, and k6 exited 99 because
+`rate<0.1` failed while `rate<0.9` passed. The
+[legacy JSON](../test/load/results/phase3/reporting-probe-legacy.json) displays
+the opposite booleans because k6 1.0.0's
+[legacy wrapper](https://github.com/grafana/k6/blob/v1.0.0/internal/js/summary-wrapper.js)
+writes `!threshold.ok`. For a k6 Rate, `passes` counts true samples,
+which are **failed HTTP requests** for `http_req_failed`. Its `fails`
+counts false samples, corresponding to requests classified as successful.
+The rate is the fraction of requests classified as
+failed. Check counts describe the individual assertions in the script.
+Threshold outcomes describe whether an aggregate metric met its configured
+criterion. The three results are reported separately.
+
+The current runner saves `handleSummary` results for workload and tagged
+routes, check counts, and process exit codes in separate JSON files. It
+checks that request counts reconcile and that threshold status agrees with
+the exit code. Its normal read and write runs use the runtime output only.
+Historical artifacts are retained as recorded. There are no tokens or
+credentials in the summary payloads.
+
+### Bottleneck and optimization
+
+The baseline list query joined both the village and name rows and aggregated
+display names for every village that satisfied the filters before sorting and
+applying the page limit. In the first measured baseline, the unfiltered plan
+aggregated 16,000 villages from 31,001 joined rows to return 20 items; its sort
+wrote 338 temporary blocks. The filtered plan looked up names for 6,105
+villages; the search plan grouped 15,000 matches. In that same run,
+`pg_stat_statements` ranked the search page, unfiltered page and search
+count as the three most expensive measured SQL statements by accumulated
+execution time. The HTTP p95 values for search and list were 404.20 ms
+and 210.70 ms, compared with 41.79 ms for detail.
+
+The new query selects a materialized page of village IDs and summary fields
+under the same visibility predicates, search, ordering and pagination. It
+then uses a lateral aggregate to obtain current official display names for
+the selected rows and repeats the outer order for delivery. The count query,
+transaction boundary, DTO mapping and name-selection rules stay the same.
+Search may still match a superseded name and show the current official name.
+The existing official-name index supports the page lookups. Caching would
+require freshness and invalidation rules; a search index would require a
+migration and would not remove this all-candidate display-name aggregation.
+The search count remains a separate cost.
+
+### Measured runs
+
+Latency is in milliseconds. Throughput is measured workload requests per
+second, including the runner's drain interval for in-flight work. Every row
+had zero HTTP errors, zero failed checks and exit code 0. The checks passed
+for every workload request, and each write check corresponded to a proposal
+and a `submission.created` audit row. Read setup adds two HTTP requests and
+write setup adds one login. Their totals are also in the runtime JSON.
+
+| Workload | Run | Requests | req/s | Mean | p50 | p90 | p95 | p99 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Read | Baseline 2 | 1,156 | 53.95 | 107.14 | 61.63 | 292.50 | 329.09 | 412.09 |
+| Read | Baseline 3 | 1,128 | 52.16 | 122.17 | 65.71 | 324.97 | 367.23 | 463.65 |
+| Read | Baseline 4 | 1,124 | 51.84 | 123.69 | 69.48 | 334.25 | 385.55 | 452.57 |
+| Read | Optimized 1 | 1,396 | 65.93 | 43.79 | 14.86 | 142.17 | 164.23 | 212.71 |
+| Read | Optimized 2 | 1,440 | 68.70 | 37.46 | 11.81 | 112.16 | 136.94 | 192.23 |
+| Read | Optimized 3 | 1,440 | 68.56 | 37.77 | 11.93 | 115.70 | 143.43 | 192.72 |
+| Write | Baseline 2 | 5,576 | 275.56 | 71.63 | 68.20 | 85.40 | 99.93 | 118.40 |
+| Write | Baseline 3 | 5,603 | 276.85 | 71.31 | 68.08 | 84.48 | 96.83 | 119.40 |
+| Write | Baseline 4 | 5,799 | 286.71 | 68.89 | 66.13 | 78.70 | 92.54 | 116.43 |
+| Write | Optimized 1 | 5,283 | 261.32 | 75.58 | 60.92 | 128.77 | 170.54 | 224.43 |
+| Write | Optimized 2 | 7,649 | 377.97 | 52.28 | 49.30 | 63.74 | 74.85 | 97.21 |
+| Write | Optimized 3 | 7,336 | 362.80 | 54.43 | 50.38 | 67.31 | 80.13 | 104.81 |
+
+Baseline attempt 1 stopped at profiling startup after a successful warm-up,
+because the separate Prisma process had not loaded the test database
+configuration. It produced no measured read or write result. The
+[incomplete attempt](../test/load/results/phase3/baseline-1-incomplete.json)
+and warm-up evidence remain in the archive. The workload and dataset hashes
+match across all measured runs. One baseline metadata snapshot predates
+the removal of an unused profiler import; the optimized profiler also
+recognizes the new CTE statement. Both versions profile the same parameters
+with `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`.
+
+### Before and after
+
+These are medians of three run-level values for each version. Absolute
+change is optimized minus baseline. Percentage improvement uses baseline
+as the denominator, with signs reversed for latency. Error rates are
+compared in percentage points.
+
+| Metric | Baseline | Optimized | Absolute change | Improvement |
+| --- | ---: | ---: | ---: | ---: |
+| Read mean | 122.17 ms | 37.77 ms | -84.40 ms | 69.1% |
+| Read p95 | 367.23 ms | 143.43 ms | -223.80 ms | 60.9% |
+| Read throughput | 52.16 req/s | 68.56 req/s | +16.40 req/s | 31.4% |
+| Read HTTP errors | 0% | 0% | 0 pp | — |
+| List p95 | 276.38 ms | 26.65 ms | -249.73 ms | 90.4% |
+| Governorate-filtered list p95 | 91.17 ms | 27.37 ms | -63.79 ms | 70.0% |
+| Search p95 | 409.14 ms | 191.91 ms | -217.23 ms | 53.1% |
+| Detail p95 | 49.66 ms | 19.49 ms | -30.17 ms | 60.8% observed |
+| Write mean | 71.31 ms | 54.43 ms | -16.87 ms | 23.7% observed |
+| Write p95 | 96.83 ms | 80.13 ms | -16.70 ms | 17.2% observed |
+| Write throughput | 276.85 req/s | 362.80 req/s | +85.96 req/s | 31.0% observed |
+| Write HTTP errors | 0% | 0% | 0 pp | — |
+
+| SQL page query | Baseline | Optimized | Absolute change | Reduction | Shared buffer hits, before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| List | 54.567 ms | 2.959 ms | -51.608 ms | 94.6% | 1,029 → 250 |
+| Governorate filter | 15.928 ms | 3.783 ms | -12.145 ms | 76.2% | 18,692 → 337 |
+| Search | 82.623 ms | 30.649 ms | -51.974 ms | 62.9% | 1,845 → 841 |
+
+The list plan uses the existing verified-slug index to find the page, then
+the existing current-official-name index for exactly 20 lookups. The sort's
+temporary writes fell from 338 blocks to zero. Median shared reads were
+zero in these warm-cache plans. The search count alone remained approximately
+45–48 ms and dominates more of the remaining search cost.
+
+Across all three repeats the optimized read p95 range (136.94–164.23 ms)
+was below the baseline range (329.09–385.55 ms), and optimized read throughput
+was above the full baseline range. The plans show the associated reduction
+in database work. The detail handler's SQL was unchanged. The write handler
+does not call the changed list query, and one optimized write run had a
+170.54 ms p95, higher than any baseline write run. Treat the write and
+detail differences as observations of the experiment rather than direct
+improvements to their SQL. The runs were sequential, on one shared Docker
+host, with synthetic data, fixed warm-up, and a short steady interval.
+They establish an improvement for this read workload, without a production
+capacity claim. [Machine-readable comparison](../test/load/results/phase3/comparison.json)
+
+### Reproduce the experiment
+
+From the repository root with Docker running, build the baseline from this
+revision's production source and copy in the Phase 1 lockfile. This makes the
+baseline reproducible from a checkout that already contains the optimized
+query. The Git archive does not change the working branch.
+
+```powershell
+$baselineRoot = Join-Path ([IO.Path]::GetTempPath()) ('qaryati-baseline-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $baselineRoot | Out-Null
+$baselineArchive = Join-Path $baselineRoot 'source.zip'
+git archive --format=zip --output=$baselineArchive de35599dbb4e1213054399d2a232f4a316f32447
+$baselineSource = Join-Path $baselineRoot 'source'
+Expand-Archive -LiteralPath $baselineArchive -DestinationPath $baselineSource
+Copy-Item -LiteralPath package-lock.json -Destination (Join-Path $baselineSource 'package-lock.json') -Force
+docker build --target build --quiet --tag qaryati-phase3-baseline:de35599 $baselineSource
+docker build --target build --quiet --tag qaryati-phase3-optimized:de35599 .
+node test/load/run-experiment.cjs baseline qaryati-phase3-baseline:de35599 5 3
+node test/load/run-experiment.cjs optimized qaryati-phase3-optimized:de35599 4 3
+```
+
+The final two arguments select the first run number and the repetition
+count. The commands use unused numbers so the evidence in this repository
+stays intact. A fresh result directory can also run the reporting probe via
+`node test/load/run-experiment.cjs probe qaryati-phase3-baseline:de35599`.
+Do not run the table comparison with mixed input hashes or Docker images.
+
+### Functional verification
+
+PostgreSQL integration passed 59 specs on Node 22, seed 73103, with public
+counts of 1,000 overall and 105 in the north fixture governorate. The added
+case checks the search count and second page, current official display names
+when matching a superseded name or municipality, and empty results for
+deleted or proposed names. Existing integration tests cover list and filter
+pagination, ordering by slug and updated date with ties, published
+visibility, detail fields, and the authenticated review and audit paths.
+The unit/HTTP suite passed 143 specs. Type checking, lint, build and the
+existing npm audit threshold passed. The production-only audit returned
+zero findings; the development tree still reports four moderate findings.
+
+## Historical measurements: 2026-12-02
+
+The following measurements and reproduction notes refer to the benchmark
+scripts as they existed at the time. Use the Phase 3 commands above for the
+current scripts.
 
 Runs used Node.js `v24.13.1` on Windows, Docker Engine `29.9.2`, PostgreSQL
 17 Alpine on a tmpfs-backed Compose service, and `grafana/k6:1.0.0`. The
@@ -25,21 +237,23 @@ fixtures (one public fixture intentionally has no English name). The k6
 
 Overall throughput was 187.13 requests/s (56,334 requests); maximum latency
 was 176.35 ms. The custom k6 summary recorded both configured thresholds as
-`ok: true`; all 56,332 checks passed. The read wrapper did not persist its
-process exit code. The k6
-`--summary-export` file disagrees: it records both threshold flags `false` and
-counts all requests as failed while `http_req_failed.value` is zero. Keep this
-as a **runtime-summary pass with raw-export inconsistency and exit code
-unverified**, not an unqualified pass.
+`ok: true`, and all 56,332 checks passed. The read wrapper did not persist its
+process exit code. The legacy export's `false` threshold flags encode
+`ok: true`. For `http_req_failed`, the export's 56,334 `fails` are false
+samples, consistent with the reported zero HTTP failure rate. The runtime
+summary verifies the threshold outcomes. The process exit code remains
+unverified.
 
 The authenticated-write scenario also held 50 VUs for five minutes and used
 real login followed by valid `POST /api/v1/villages` proposals. It completed
 138,761 requests at 462.03 requests/s; average 107.78 ms, p95 164.36 ms, p99
 237.49 ms, max 469.90 ms, 0% reported HTTP failures, and 138,760 successful
 201 checks. Its captured process exit code was `0`, and its runtime summary
-reported both thresholds `ok: true`. The raw summary-export again reports
-threshold booleans `false` and contradictory all-failed counters. The
-`setup_data` field was removed from the exported JSON before retention.
+reported both thresholds `ok: true`. The legacy export's `false` threshold
+flags and full `http_req_failed.fails` count agree with that summary under
+the Rate and threshold conventions demonstrated by the Phase 3
+[reporting probe](#validating-the-k6-output). The `setup_data` field was
+removed from the exported JSON before retention.
 
 The write run created 138,760 proposed rows and 138,760 corresponding
 `submission.created` audit rows in the dedicated tmpfs test database. It did
@@ -47,11 +261,11 @@ not use the development database. The load script does not delete proposal or
 append-only audit rows; the test service must be recreated between write runs.
 
 A later integration-suite rerun on this already-used database reported eight
-failures because the lifecycle integration test leaves verified
+failures because the lifecycle integration test then left verified
 `http-lifecycle-*` villages behind. These records changed public-list fixture
 counts and are unrelated to k6 proposals. The first clean-database integration
-run passed 58 specs. The test cleanup issue is outside this performance-owned
-change; do not treat the later rerun as a product regression or a passing run.
+run passed 58 specs. The later failures reflect leaked test fixtures on the
+reused database.
 
 Read-only query profiles do not show a material bottleneck at this data size.
 Before writes, `EXPLAIN (ANALYZE, BUFFERS)` measured 2.685 ms for the unfiltered
@@ -66,23 +280,21 @@ Artifacts: [read runtime summary](../test/load/results/read-search-20261202-retr
 [read k6 export](../test/load/results/read-search-20261202-retry.json),
 [write runtime summary](../test/load/results/write-20261202-cli.log),
 [write k6 export](../test/load/results/write-20261202.json), and
-[write exit code](../test/load/results/write-20261202.exitcode). Raw JSON
-threshold fields are retained even though they conflict with the runtime
-summary; the discrepancy needs resolution before relying on summary-export
-threshold booleans in automation.
+[write exit code](../test/load/results/write-20261202.exitcode). The legacy
+JSON exports are retained as recorded. The
+[Phase 3 runner](#reproduce-the-experiment) records `handleSummary`
+threshold outcomes and the process exit code separately.
 
-## Historical baseline: 2026-11-30 (threshold status inconclusive)
+## Historical baseline: 2026-11-30 (process exit codes unavailable)
 
 These are historical baseline measurements on commit `7fa246c` using the
-isolated `qaryati_test` PostgreSQL database and synthetic fixtures. They are
-**not** a before/after optimization comparison. The raw k6 exports do not
-support an unqualified pass claim: the latency and failure thresholds are
-recorded as `false`, while the failure metric reports a zero rate alongside
-all requests counted as failures and zero passes. The previously recorded
-green CLI summary is not retained as machine-readable output, so the exact
-threshold outcome is inconclusive. Treat latency values below as historical
-observations only, not verified threshold passes. No production query,
-cache, or index change was made.
+isolated `qaryati_test` PostgreSQL database and synthetic fixtures. This
+experiment predates the Phase 3 optimization. The legacy exports record
+latency and HTTP failure thresholds as `false`, which encodes `ok: true`
+under the k6 1.0.0 wrapper. The reported HTTP failure rate is zero. The
+full `fails` count for the Rate counts requests classified as successful.
+The runtime summaries and process exit codes
+are unavailable for independent confirmation.
 
 ### Environment and data
 
@@ -105,10 +317,12 @@ cache, or index change was made.
   once during k6 setup; the access token is not logged or tagged. The test DB
   is disposable and was recreated before fixture seeding.
 
-### Commands
+### Historical commands
 
-After starting the isolated integration service, deploying migrations, and
-setting `TEST_DATABASE_URL` only to its documented test address:
+The commands below record how the 2026-11-30 runs were made. For the current
+scripts, follow [Reproduce the experiment](#reproduce-the-experiment).
+The historical procedure started the isolated integration service, deployed
+migrations and set `TEST_DATABASE_URL` to its documented test address:
 
 ```powershell
 npm run build
@@ -135,22 +349,20 @@ The JSON exports are retained at
 [read-20261130.json](../test/load/results/read-20261130.json) and
 [write-20261130.json](../test/load/results/write-20261130.json). The write
 export's `setup_data` token field was removed after the run; raw credentials
-are not retained. Both exports mark the duration threshold `false`. The
-failure metric's `value` is zero, but its threshold is also `false`, with
-`fails` equal to the full request count and `passes` equal to zero. This
-conflict cannot be resolved from the committed artifacts. The following
-table reports the exported latency values without asserting a threshold pass.
+are not retained. Both exports mark the duration and HTTP failure thresholds
+`false`, the legacy representation of `ok: true`. In both files,
+`http_req_failed.value` and `passes` are zero, and `fails` equals the full
+request count. The table keeps HTTP failure rates and check counts separate.
 
 | Workload | Requests | Throughput | Mean latency | P95 latency | P99 latency | Exported HTTP failure metric | Checks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Public reads | 43,114 | 143.27 req/s | 14.52 ms | 29.42 ms | 94.64 ms | `value: 0`; threshold false, counters contradictory | 43,113 passed, 0 failed |
-| Authenticated proposals | 93,307 | 310.64 req/s | 160.34 ms | 219.01 ms | 299.08 ms | `value: 0`; threshold false, counters contradictory | 93,306 passed, 0 failed |
+| Public reads | 43,114 | 143.27 req/s | 14.52 ms | 29.42 ms | 94.64 ms | `value: 0` (0%) | 43,113 passed, 0 failed |
+| Authenticated proposals | 93,307 | 310.64 req/s | 160.34 ms | 219.01 ms | 299.08 ms | `value: 0` (0%) | 93,306 passed, 0 failed |
 
 The read route p95s were 20.36 ms (detail), 30.33 ms (governorate filter),
 and 32.56 ms (list). The write maximum was 531.53 ms; its p95 remained below
-the 500 ms objective by the numeric latency values. Checks show the expected
-response for every measured request, but the committed HTTP failure threshold
-fields are contradictory and cannot establish a valid threshold pass.
+the 500 ms objective by the numeric latency values. All recorded checks
+passed. The original process exit codes are unavailable.
 
 ### Bottleneck evidence and disposition
 
@@ -167,14 +379,12 @@ claimed.
 
 | Comparison | Baseline | Optimized | Change |
 | --- | ---: | ---: | ---: |
-| Read mean / p95 / throughput / failures | 14.52 ms / 29.42 ms / 143.27 req/s / inconsistent export | Not measured | Not available |
-| Write mean / p95 / throughput / failures | 160.34 ms / 219.01 ms / 310.64 req/s / inconsistent export | Not measured | Not available |
+| Read mean / p95 / throughput / HTTP failure rate | 14.52 ms / 29.42 ms / 143.27 req/s / 0% | Not measured | Not available |
+| Write mean / p95 / throughput / HTTP failure rate | 160.34 ms / 219.01 ms / 310.64 req/s / 0% | Not measured | Not available |
 
-The query plan establishes aggregation/sort work, not a material bottleneck.
-No optimization is justified by retained evidence, so no before/after
-comparison is claimed. A new measurement must first reproduce the same dataset
-and yield internally consistent k6 threshold evidence before it can serve as
-a comparison baseline.
+The query plan establishes aggregation and sort work at this dataset size.
+The controlled Phase 3 comparison above uses a separate 16,000-public-village
+dataset and records both runtime summaries and process exit codes.
 
 ## Historical baseline: 2026-11-29
 
@@ -185,6 +395,9 @@ summaries are historical context only, not a graded optimization comparison.
 The benchmark uses 50 constant virtual users for five minutes. Each iteration sends a paginated village listing, a village detail request and a governorate-filtered list ordered by `updatedAt DESC`, followed by a one-second pause. It rotates over 50 list pages, 1,000 fixture village slugs and five pages in each of two governorates. The thresholds apply both overall and per route, with p95 below 500 ms and HTTP failure rate below 1%.
 
 ## Historical reproduction details
+
+These commands record the earlier benchmark setup. For current measurements,
+use [Reproduce the experiment](#reproduce-the-experiment).
 
 Follow the [integration setup](../README.md#tests) through migration deployment and keep the test PostgreSQL service running. Build and start the local benchmark API in that shell.
 
@@ -261,34 +474,32 @@ Read-only `EXPLAIN (ANALYZE, BUFFERS)` after the runs measured 0.394 ms for the 
 
 The historical repeat was reported as measuring run-to-run variation on the
 same service code. Its list aggregation was a candidate follow-up, not a proven
-bottleneck. The 2026-11-30 latency observations and query plan do not provide
-a reliable threshold verdict or an optimization comparison.
+bottleneck. The 2026-11-30 observations are also historical. They lack
+recorded process exit codes and a controlled before/after comparison.
 
-## Search workload details
+## Historical search workload details
 
-The current `test/load/villages.k6.js` exercises four public read paths per
-iteration: paginated list, detail, governorate-filtered list, and village-name
-search. Setup verifies that search returns all 999 matching seeded public fixture
-villages and that its first result is `fixture-village-0001`. The search route
-has the same p95 and HTTP-failure thresholds as the other routes. k6's summary
-now reports average, p95, p99, max, throughput, numeric targets, raw k6
-threshold results, and checks.
+The 2026-12-02 version of `test/load/villages.k6.js` exercised four public read
+paths per iteration: paginated list, detail, governorate-filtered list, and village-name
+search. Setup verified that search returned all 999 matching public fixture
+villages and that its first result was `fixture-village-0001`. The search
+route used the same p95 and HTTP-failure thresholds as the other routes.
 
 The 2026-12-02 measurement is recorded above. Earlier 2026-11-30 and
 2026-11-29 read runs did not issue search requests and are not evidence for
 search latency.
 
-To reproduce the read workload after the isolated integration service is
-migrated and seeded, build and start the benchmark server as described above,
-then run:
+The historical read command below used the migrated and seeded isolated
+service and the legacy JSON export. To reproduce the current comparison,
+use the [Phase 3 benchmark runner](#reproduce-the-experiment), which saves
+the `handleSummary` output and process exit code for each run.
 
 ```powershell
 docker run --rm --mount "type=bind,source=$((Resolve-Path test/load).Path),target=/scripts" grafana/k6:1.0.0 run --summary-export=/scripts/results/read-search-YYYYMMDD.json --summary-trend-stats 'avg,p(95),p(99),max' -e BASE_URL=http://host.docker.internal:53000 /scripts/villages.k6.js
 ```
 
-The authenticated-write script logs in once and posts valid village proposals.
-Each iteration adds a proposal and an append-only audit row. It does not delete
-those rows; repeat runs require the dedicated disposable test database to be
-recreated outside the development database. The script now writes its summary
-to stdout only so it cannot overwrite another run's fixed result path; use
-k6's `--summary-export` to choose a unique output file.
+The historical authenticated-write script logged in once and posted valid
+village proposals. Each successful iteration added a proposal and an
+append-only audit row. A repeat required a fresh disposable test database.
+The Phase 3 runner manages that database lifecycle and uses distinct output
+files for each run.

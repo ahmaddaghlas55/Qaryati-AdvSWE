@@ -1,0 +1,963 @@
+{
+  "dataChecks": "All measured exits 0; no HTTP or check failures; workload/dataset/lockfile/lifecycle hashes, images, runtime and benchmark settings match.",
+  "runs": {
+    "read": [
+      {
+        "phase": "baseline",
+        "run": 2,
+        "requests": 1156,
+        "totalHttpRequests": 1158,
+        "rps": 53.949798764674455,
+        "avg": 107.1431001228375,
+        "p50": 61.631083000000004,
+        "p90": 292.501271,
+        "p95": 329.09151925,
+        "p99": 412.0887268500003,
+        "errorRate": 0,
+        "checksPassed": 1156,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "list": {
+            "requests": 289,
+            "rps": 13.487449691168614,
+            "avg": 108.30476650519027,
+            "p95": 210.69933899999975,
+            "errorRate": 0
+          },
+          "detail": {
+            "requests": 289,
+            "rps": 13.487449691168614,
+            "avg": 11.262770027681654,
+            "p95": 41.794940799999985,
+            "errorRate": 0
+          },
+          "filter": {
+            "requests": 289,
+            "rps": 13.487449691168614,
+            "avg": 40.93394504152249,
+            "p95": 81.01386079999992,
+            "errorRate": 0
+          },
+          "search": {
+            "requests": 289,
+            "rps": 13.487449691168614,
+            "avg": 268.07091891695495,
+            "p95": 404.1989934,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "baseline",
+        "run": 3,
+        "requests": 1128,
+        "totalHttpRequests": 1130,
+        "rps": 52.15858412534446,
+        "avg": 122.16902699911341,
+        "p50": 65.70941450000001,
+        "p90": 324.9742112,
+        "p95": 367.2302423499996,
+        "p99": 463.6462169200002,
+        "errorRate": 0,
+        "checksPassed": 1128,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "list": {
+            "requests": 282,
+            "rps": 13.039646031336115,
+            "avg": 127.33684485106392,
+            "p95": 317.20872385,
+            "errorRate": 0
+          },
+          "detail": {
+            "requests": 282,
+            "rps": 13.039646031336115,
+            "avg": 17.682647762411335,
+            "p95": 98.09125745,
+            "errorRate": 0
+          },
+          "filter": {
+            "requests": 282,
+            "rps": 13.039646031336115,
+            "avg": 49.54979701773054,
+            "p95": 130.10414309999996,
+            "errorRate": 0
+          },
+          "search": {
+            "requests": 282,
+            "rps": 13.039646031336115,
+            "avg": 294.1068183652484,
+            "p95": 409.14223755,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "baseline",
+        "run": 4,
+        "requests": 1124,
+        "totalHttpRequests": 1126,
+        "rps": 51.84059839833708,
+        "avg": 123.69113495373652,
+        "p50": 69.4793555,
+        "p90": 334.25065480000006,
+        "p95": 385.5531235499997,
+        "p99": 452.57472897,
+        "errorRate": 0,
+        "checksPassed": 1124,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "list": {
+            "requests": 281,
+            "rps": 12.96014959958427,
+            "avg": 131.37512189323834,
+            "p95": 276.375682,
+            "errorRate": 0
+          },
+          "detail": {
+            "requests": 281,
+            "rps": 12.96014959958427,
+            "avg": 13.072850441281128,
+            "p95": 49.663303,
+            "errorRate": 0
+          },
+          "filter": {
+            "requests": 281,
+            "rps": 12.96014959958427,
+            "avg": 46.55263196085412,
+            "p95": 91.169213,
+            "errorRate": 0
+          },
+          "search": {
+            "requests": 281,
+            "rps": 12.96014959958427,
+            "avg": 303.763935519573,
+            "p95": 448.781601,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "optimized",
+        "run": 1,
+        "requests": 1396,
+        "totalHttpRequests": 1398,
+        "rps": 65.93433077378928,
+        "avg": 43.785687161891104,
+        "p50": 14.861203,
+        "p90": 142.172974,
+        "p95": 164.2300615,
+        "p99": 212.70598529999998,
+        "errorRate": 0,
+        "checksPassed": 1396,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "list": {
+            "requests": 349,
+            "rps": 16.48358269344732,
+            "avg": 17.185955346704848,
+            "p95": 34.59167499999979,
+            "errorRate": 0
+          },
+          "detail": {
+            "requests": 349,
+            "rps": 16.48358269344732,
+            "avg": 9.292079567335238,
+            "p95": 23.704979599999998,
+            "errorRate": 0
+          },
+          "filter": {
+            "requests": 349,
+            "rps": 16.48358269344732,
+            "avg": 15.808819810888242,
+            "p95": 36.43152919999998,
+            "errorRate": 0
+          },
+          "search": {
+            "requests": 349,
+            "rps": 16.48358269344732,
+            "avg": 132.85589392263606,
+            "p95": 207.86712259999996,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "optimized",
+        "run": 2,
+        "requests": 1440,
+        "totalHttpRequests": 1442,
+        "rps": 68.69801612562338,
+        "avg": 37.4596132284722,
+        "p50": 11.8058055,
+        "p90": 112.1621722,
+        "p95": 136.93550005,
+        "p99": 192.23241996999977,
+        "errorRate": 0,
+        "checksPassed": 1440,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "list": {
+            "requests": 360,
+            "rps": 17.174504031405846,
+            "avg": 14.220545647222236,
+            "p95": 22.344372800000006,
+            "errorRate": 0
+          },
+          "detail": {
+            "requests": 360,
+            "rps": 17.174504031405846,
+            "avg": 6.727500719444445,
+            "p95": 18.172974550000013,
+            "errorRate": 0
+          },
+          "filter": {
+            "requests": 360,
+            "rps": 17.174504031405846,
+            "avg": 12.877668208333333,
+            "p95": 27.37476265000002,
+            "errorRate": 0
+          },
+          "search": {
+            "requests": 360,
+            "rps": 17.174504031405846,
+            "avg": 116.0127383388888,
+            "p95": 185.07973550000003,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "optimized",
+        "run": 3,
+        "requests": 1440,
+        "totalHttpRequests": 1442,
+        "rps": 68.55794295961063,
+        "avg": 37.77348968472221,
+        "p50": 11.926387,
+        "p90": 115.70028160000003,
+        "p95": 143.43121284999995,
+        "p99": 192.72160345,
+        "errorRate": 0,
+        "checksPassed": 1440,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "list": {
+            "requests": 360,
+            "rps": 17.139485739902657,
+            "avg": 14.286843000000001,
+            "p95": 26.6479339,
+            "errorRate": 0
+          },
+          "detail": {
+            "requests": 360,
+            "rps": 17.139485739902657,
+            "avg": 6.713704369444441,
+            "p95": 19.489255550000003,
+            "errorRate": 0
+          },
+          "filter": {
+            "requests": 360,
+            "rps": 17.139485739902657,
+            "avg": 12.80528345,
+            "p95": 24.156924500000006,
+            "errorRate": 0
+          },
+          "search": {
+            "requests": 360,
+            "rps": 17.139485739902657,
+            "avg": 117.28812791944442,
+            "p95": 191.91174185000003,
+            "errorRate": 0
+          }
+        }
+      }
+    ],
+    "write": [
+      {
+        "phase": "baseline",
+        "run": 2,
+        "requests": 5576,
+        "totalHttpRequests": 5577,
+        "rps": 275.56444635753996,
+        "avg": 71.63183523654968,
+        "p50": 68.20205849999999,
+        "p90": 85.3988725,
+        "p95": 99.9314955,
+        "p99": 118.39957249999999,
+        "errorRate": 0,
+        "checksPassed": 5576,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "authenticated-village-proposal": {
+            "requests": 5576,
+            "rps": 275.56444635753996,
+            "avg": 71.63183523654968,
+            "p95": 99.9314955,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "baseline",
+        "run": 3,
+        "requests": 5603,
+        "totalHttpRequests": 5604,
+        "rps": 276.84532384946414,
+        "avg": 71.30539004319117,
+        "p50": 68.077862,
+        "p90": 84.47846820000001,
+        "p95": 96.8324344,
+        "p99": 119.40418893999998,
+        "errorRate": 0,
+        "checksPassed": 5603,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "authenticated-village-proposal": {
+            "requests": 5603,
+            "rps": 276.84532384946414,
+            "avg": 71.30539004319117,
+            "p95": 96.8324344,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "baseline",
+        "run": 4,
+        "requests": 5799,
+        "totalHttpRequests": 5800,
+        "rps": 286.71379120809115,
+        "avg": 68.88791337265036,
+        "p50": 66.127686,
+        "p90": 78.699844,
+        "p95": 92.54110109999998,
+        "p99": 116.43196235999993,
+        "errorRate": 0,
+        "checksPassed": 5799,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "authenticated-village-proposal": {
+            "requests": 5799,
+            "rps": 286.71379120809115,
+            "avg": 68.88791337265036,
+            "p95": 92.54110109999998,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "optimized",
+        "run": 1,
+        "requests": 5283,
+        "totalHttpRequests": 5284,
+        "rps": 261.32233260184006,
+        "avg": 75.58070866420569,
+        "p50": 60.923672,
+        "p90": 128.76525780000003,
+        "p95": 170.53661119999995,
+        "p99": 224.42748216000018,
+        "errorRate": 0,
+        "checksPassed": 5283,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "authenticated-village-proposal": {
+            "requests": 5283,
+            "rps": 261.32233260184006,
+            "avg": 75.58070866420569,
+            "p95": 170.53661119999995,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "optimized",
+        "run": 2,
+        "requests": 7649,
+        "totalHttpRequests": 7650,
+        "rps": 377.9743000643621,
+        "avg": 52.27773358608961,
+        "p50": 49.298819,
+        "p90": 63.735272,
+        "p95": 74.854147,
+        "p99": 97.20555023999992,
+        "errorRate": 0,
+        "checksPassed": 7649,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "authenticated-village-proposal": {
+            "requests": 7649,
+            "rps": 377.9743000643621,
+            "avg": 52.27773358608961,
+            "p95": 74.854147,
+            "errorRate": 0
+          }
+        }
+      },
+      {
+        "phase": "optimized",
+        "run": 3,
+        "requests": 7336,
+        "totalHttpRequests": 7337,
+        "rps": 362.8037416020296,
+        "avg": 54.434016843648,
+        "p50": 50.3804315,
+        "p90": 67.3124415,
+        "p95": 80.1343175,
+        "p99": 104.80577609999982,
+        "errorRate": 0,
+        "checksPassed": 7336,
+        "checksFailed": 0,
+        "exitCode": 0,
+        "routes": {
+          "authenticated-village-proposal": {
+            "requests": 7336,
+            "rps": 362.8037416020296,
+            "avg": 54.434016843648,
+            "p95": 80.1343175,
+            "errorRate": 0
+          }
+        }
+      }
+    ]
+  },
+  "readRoutes": {
+    "list": {
+      "avg": {
+        "baseline": 127.33684485106392,
+        "optimized": 14.286843000000001,
+        "absoluteChange": -113.05000185106391,
+        "improvementPct": 88.78027564079335
+      },
+      "p95": {
+        "baseline": 276.375682,
+        "optimized": 26.6479339,
+        "absoluteChange": -249.72774809999999,
+        "improvementPct": 90.35807575139697
+      },
+      "rps": {
+        "baseline": 13.039646031336115,
+        "optimized": 17.139485739902657,
+        "absoluteChange": 4.099839708566542,
+        "improvementPct": 31.441342032705844
+      }
+    },
+    "detail": {
+      "avg": {
+        "baseline": 13.072850441281128,
+        "optimized": 6.727500719444445,
+        "absoluteChange": -6.3453497218366826,
+        "improvementPct": 48.53837921834929
+      },
+      "p95": {
+        "baseline": 49.663303,
+        "optimized": 19.489255550000003,
+        "absoluteChange": -30.174047449999996,
+        "improvementPct": 60.75723044437861
+      },
+      "rps": {
+        "baseline": 13.039646031336115,
+        "optimized": 17.139485739902657,
+        "absoluteChange": 4.099839708566542,
+        "improvementPct": 31.441342032705844
+      }
+    },
+    "filter": {
+      "avg": {
+        "baseline": 46.55263196085412,
+        "optimized": 12.877668208333333,
+        "absoluteChange": -33.67496375252079,
+        "improvementPct": 72.3374003447064
+      },
+      "p95": {
+        "baseline": 91.169213,
+        "optimized": 27.37476265000002,
+        "absoluteChange": -63.79445034999998,
+        "improvementPct": 69.97367669500446
+      },
+      "rps": {
+        "baseline": 13.039646031336115,
+        "optimized": 17.139485739902657,
+        "absoluteChange": 4.099839708566542,
+        "improvementPct": 31.441342032705844
+      }
+    },
+    "search": {
+      "avg": {
+        "baseline": 294.1068183652484,
+        "optimized": 117.28812791944442,
+        "absoluteChange": -176.81869044580395,
+        "improvementPct": 60.12056824409101
+      },
+      "p95": {
+        "baseline": 409.14223755,
+        "optimized": 191.91174185000003,
+        "absoluteChange": -217.23049569999998,
+        "improvementPct": 53.09412614077834
+      },
+      "rps": {
+        "baseline": 13.039646031336115,
+        "optimized": 17.139485739902657,
+        "absoluteChange": 4.099839708566542,
+        "improvementPct": 31.441342032705844
+      }
+    }
+  },
+  "queryPlans": {
+    "list": [
+      {
+        "phase": "baseline",
+        "run": 2,
+        "pageMs": 60.866,
+        "countMs": 4.97,
+        "sharedHits": 1029,
+        "sharedReads": 0,
+        "tempWrites": 338,
+        "returned": 20,
+        "totalItems": 16000
+      },
+      {
+        "phase": "baseline",
+        "run": 3,
+        "pageMs": 49.78,
+        "countMs": 3.505,
+        "sharedHits": 1029,
+        "sharedReads": 0,
+        "tempWrites": 338,
+        "returned": 20,
+        "totalItems": 16000
+      },
+      {
+        "phase": "baseline",
+        "run": 4,
+        "pageMs": 54.567,
+        "countMs": 3.441,
+        "sharedHits": 1029,
+        "sharedReads": 0,
+        "tempWrites": 338,
+        "returned": 20,
+        "totalItems": 16000
+      },
+      {
+        "phase": "optimized",
+        "run": 1,
+        "pageMs": 2.959,
+        "countMs": 3.776,
+        "sharedHits": 250,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 16000
+      },
+      {
+        "phase": "optimized",
+        "run": 2,
+        "pageMs": 3.091,
+        "countMs": 3.813,
+        "sharedHits": 250,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 16000
+      },
+      {
+        "phase": "optimized",
+        "run": 3,
+        "pageMs": 2.788,
+        "countMs": 3.406,
+        "sharedHits": 250,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 16000
+      }
+    ],
+    "filter": [
+      {
+        "phase": "baseline",
+        "run": 2,
+        "pageMs": 17.154,
+        "countMs": 1.622,
+        "sharedHits": 18692,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 6105
+      },
+      {
+        "phase": "baseline",
+        "run": 3,
+        "pageMs": 15.506,
+        "countMs": 1.551,
+        "sharedHits": 18692,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 6105
+      },
+      {
+        "phase": "baseline",
+        "run": 4,
+        "pageMs": 15.928,
+        "countMs": 1.599,
+        "sharedHits": 18692,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 6105
+      },
+      {
+        "phase": "optimized",
+        "run": 1,
+        "pageMs": 4.175,
+        "countMs": 1.706,
+        "sharedHits": 337,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 6105
+      },
+      {
+        "phase": "optimized",
+        "run": 2,
+        "pageMs": 3.583,
+        "countMs": 1.62,
+        "sharedHits": 337,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 6105
+      },
+      {
+        "phase": "optimized",
+        "run": 3,
+        "pageMs": 3.783,
+        "countMs": 1.449,
+        "sharedHits": 337,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 6105
+      }
+    ],
+    "search": [
+      {
+        "phase": "baseline",
+        "run": 2,
+        "pageMs": 88.532,
+        "countMs": 47.561,
+        "sharedHits": 1845,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 15000
+      },
+      {
+        "phase": "baseline",
+        "run": 3,
+        "pageMs": 80.152,
+        "countMs": 44.329,
+        "sharedHits": 1845,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 15000
+      },
+      {
+        "phase": "baseline",
+        "run": 4,
+        "pageMs": 82.623,
+        "countMs": 45.432,
+        "sharedHits": 1845,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 15000
+      },
+      {
+        "phase": "optimized",
+        "run": 1,
+        "pageMs": 32.458,
+        "countMs": 47.635,
+        "sharedHits": 841,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 15000
+      },
+      {
+        "phase": "optimized",
+        "run": 2,
+        "pageMs": 30.649,
+        "countMs": 50.982,
+        "sharedHits": 841,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 15000
+      },
+      {
+        "phase": "optimized",
+        "run": 3,
+        "pageMs": 29.053,
+        "countMs": 44.34,
+        "sharedHits": 841,
+        "sharedReads": 0,
+        "tempWrites": 0,
+        "returned": 20,
+        "totalItems": 15000
+      }
+    ]
+  },
+  "writeSql": [
+    {
+      "phase": "baseline",
+      "run": 2,
+      "meanVillageInsertMs": 0.1887972729555235,
+      "meanAuditInsertMs": 0.10898819512195099
+    },
+    {
+      "phase": "baseline",
+      "run": 3,
+      "meanVillageInsertMs": 0.1843423660538992,
+      "meanAuditInsertMs": 0.10499515134749221
+    },
+    {
+      "phase": "baseline",
+      "run": 4,
+      "meanVillageInsertMs": 0.1733809749956886,
+      "meanAuditInsertMs": 0.10244775133643735
+    },
+    {
+      "phase": "optimized",
+      "run": 1,
+      "meanVillageInsertMs": 0.1764197124739733,
+      "meanAuditInsertMs": 0.11040768521673276
+    },
+    {
+      "phase": "optimized",
+      "run": 2,
+      "meanVillageInsertMs": 0.12924784285527535,
+      "meanAuditInsertMs": 0.07311876898941033
+    },
+    {
+      "phase": "optimized",
+      "run": 3,
+      "meanVillageInsertMs": 0.12383138726826602,
+      "meanAuditInsertMs": 0.07475590158124319
+    }
+  ],
+  "overall": {
+    "read": {
+      "rps": {
+        "baseline": 52.15858412534446,
+        "optimized": 68.55794295961063,
+        "absoluteChange": 16.399358834266167,
+        "improvementPct": 31.441342032705844
+      },
+      "avg": {
+        "baseline": 122.16902699911341,
+        "optimized": 37.77348968472221,
+        "absoluteChange": -84.3955373143912,
+        "improvementPct": 69.08096052447374
+      },
+      "p50": {
+        "baseline": 65.70941450000001,
+        "optimized": 11.926387,
+        "absoluteChange": -53.78302750000001,
+        "improvementPct": 81.84980479471477
+      },
+      "p90": {
+        "baseline": 324.9742112,
+        "optimized": 115.70028160000003,
+        "absoluteChange": -209.27392959999997,
+        "improvementPct": 64.39708825732198
+      },
+      "p95": {
+        "baseline": 367.2302423499996,
+        "optimized": 143.43121284999995,
+        "absoluteChange": -223.79902949999968,
+        "improvementPct": 60.942428942630876
+      },
+      "p99": {
+        "baseline": 452.57472897,
+        "optimized": 192.72160345,
+        "absoluteChange": -259.85312552000005,
+        "improvementPct": 57.41662291029622
+      },
+      "errorRate": {
+        "baseline": 0,
+        "optimized": 0,
+        "absoluteChange": 0,
+        "improvementPct": null
+      }
+    },
+    "write": {
+      "rps": {
+        "baseline": 276.84532384946414,
+        "optimized": 362.8037416020296,
+        "absoluteChange": 85.95841775256548,
+        "improvementPct": 31.049257598913155
+      },
+      "avg": {
+        "baseline": 71.30539004319117,
+        "optimized": 54.434016843648,
+        "absoluteChange": -16.871373199543164,
+        "improvementPct": 23.660726334045464
+      },
+      "p50": {
+        "baseline": 68.077862,
+        "optimized": 50.3804315,
+        "absoluteChange": -17.697430499999996,
+        "improvementPct": 25.99586705587199
+      },
+      "p90": {
+        "baseline": 84.47846820000001,
+        "optimized": 67.3124415,
+        "absoluteChange": -17.166026700000003,
+        "improvementPct": 20.3200023222012
+      },
+      "p95": {
+        "baseline": 96.8324344,
+        "optimized": 80.1343175,
+        "absoluteChange": -16.698116900000002,
+        "improvementPct": 17.244342769513192
+      },
+      "p99": {
+        "baseline": 118.39957249999999,
+        "optimized": 104.80577609999982,
+        "absoluteChange": -13.593796400000173,
+        "improvementPct": 11.481288414280527
+      },
+      "errorRate": {
+        "baseline": 0,
+        "optimized": 0,
+        "absoluteChange": 0,
+        "improvementPct": null
+      }
+    }
+  },
+  "plansMedian": {
+    "list": {
+      "pageMs": {
+        "baseline": 54.567,
+        "optimized": 2.959,
+        "absoluteChange": -51.608,
+        "improvementPct": 94.57730862975791
+      },
+      "countMs": {
+        "baseline": 3.505,
+        "optimized": 3.776,
+        "absoluteChange": 0.2709999999999999,
+        "improvementPct": -7.731811697574891
+      },
+      "sharedHits": {
+        "baseline": 1029,
+        "optimized": 250,
+        "absoluteChange": -779,
+        "improvementPct": 75.70456754130224
+      },
+      "sharedReads": {
+        "baseline": 0,
+        "optimized": 0,
+        "absoluteChange": 0,
+        "improvementPct": null
+      },
+      "tempWrites": {
+        "baseline": 338,
+        "optimized": 0,
+        "absoluteChange": -338,
+        "improvementPct": 100
+      }
+    },
+    "filter": {
+      "pageMs": {
+        "baseline": 15.928,
+        "optimized": 3.783,
+        "absoluteChange": -12.145000000000001,
+        "improvementPct": 76.24937217478654
+      },
+      "countMs": {
+        "baseline": 1.599,
+        "optimized": 1.62,
+        "absoluteChange": 0.02100000000000013,
+        "improvementPct": -1.3133208255159556
+      },
+      "sharedHits": {
+        "baseline": 18692,
+        "optimized": 337,
+        "absoluteChange": -18355,
+        "improvementPct": 98.19708966402739
+      },
+      "sharedReads": {
+        "baseline": 0,
+        "optimized": 0,
+        "absoluteChange": 0,
+        "improvementPct": null
+      },
+      "tempWrites": {
+        "baseline": 0,
+        "optimized": 0,
+        "absoluteChange": 0,
+        "improvementPct": null
+      }
+    },
+    "search": {
+      "pageMs": {
+        "baseline": 82.623,
+        "optimized": 30.649,
+        "absoluteChange": -51.974000000000004,
+        "improvementPct": 62.905002239085974
+      },
+      "countMs": {
+        "baseline": 45.432,
+        "optimized": 47.635,
+        "absoluteChange": 2.202999999999996,
+        "improvementPct": -4.8490051065328315
+      },
+      "sharedHits": {
+        "baseline": 1845,
+        "optimized": 841,
+        "absoluteChange": -1004,
+        "improvementPct": 54.41734417344174
+      },
+      "sharedReads": {
+        "baseline": 0,
+        "optimized": 0,
+        "absoluteChange": 0,
+        "improvementPct": null
+      },
+      "tempWrites": {
+        "baseline": 0,
+        "optimized": 0,
+        "absoluteChange": 0,
+        "improvementPct": null
+      }
+    }
+  },
+  "writeSqlMedian": {
+    "meanVillageInsertMs": {
+      "baseline": 0.1843423660538992,
+      "optimized": 0.12924784285527535,
+      "absoluteChange": -0.055094523198623846,
+      "improvementPct": 29.88706523519122
+    },
+    "meanAuditInsertMs": {
+      "baseline": 0.10499515134749221,
+      "optimized": 0.07475590158124319,
+      "absoluteChange": -0.03023924976624902,
+      "improvementPct": 28.80061543620155
+    }
+  }
+}

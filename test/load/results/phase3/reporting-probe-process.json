@@ -1,0 +1,7 @@
+{
+  "status": 99,
+  "signal": null,
+  "stdout": "",
+  "stderr": "time=\"2026-12-03T12:59:05Z\" level=error msg=\"thresholds on metrics 'http_req_failed' have been crossed\"",
+  "version": "k6 v1.0.0 (commit/41b4984b75-dirty, go1.24.2, linux/amd64)"
+}
