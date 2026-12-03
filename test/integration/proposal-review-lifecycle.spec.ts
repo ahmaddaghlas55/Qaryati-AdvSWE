@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import type { AppUser, PrismaClient } from '@prisma/client';
 import request from 'supertest';
@@ -7,7 +7,8 @@ import { assertTestDatabase, configureTestEnvironment } from './database';
 import { seedPublicApiFixtures } from './fixtures';
 
 describe('proposal review and audit HTTP lifecycle', () => {
-  const createdVillageSlugs: string[] = [];
+  const createdVillages: { slug: string; createdBy: bigint }[] = [];
+  const createdRefreshTokens: { userId: bigint; tokenHash: string }[] = [];
   const password = 'integration-only-password';
   let contributor!: AppUser;
   let verifier!: AppUser;
@@ -55,37 +56,66 @@ describe('proposal review and audit HTTP lifecycle', () => {
   }, 30_000);
 
   afterEach(async () => {
-    if (!prisma) return;
+    if (createdVillages.length === 0 && createdRefreshTokens.length === 0) return;
 
-    await prisma.$transaction(async (tx) => {
-      await tx.refreshToken.deleteMany({
-        where: { userId: { in: [contributor.id, verifier.id] } },
+    try {
+      await prisma.$transaction(async (tx) => {
+        if (createdRefreshTokens.length > 0) {
+          await tx.refreshToken.deleteMany({ where: { OR: createdRefreshTokens } });
+        }
+
+        if (createdVillages.length > 0) {
+          await tx.village.deleteMany({ where: { OR: createdVillages } });
+        }
       });
+    } catch (error) {
+      throw new Error('Could not clean up lifecycle test villages and refresh tokens', {
+        cause: error,
+      });
+    }
 
-      if (createdVillageSlugs.length > 0) {
-        await tx.village.deleteMany({
-          where: { slug: { in: createdVillageSlugs } },
-        });
-      }
-    });
-
-    createdVillageSlugs.length = 0;
+    createdVillages.length = 0;
+    createdRefreshTokens.length = 0;
   });
+
   afterAll(async () => {
     await disconnect?.();
   });
 
+  async function login(user: AppUser): Promise<string> {
+    const response = await api
+      .post('/api/v1/auth/login')
+      .send({ email: user.email, password });
+    const session = response.body?.data;
+    if (typeof session?.refreshToken === 'string') {
+      createdRefreshTokens.push({
+        userId: user.id,
+        tokenHash: createHash('sha256').update(session.refreshToken).digest('hex'),
+      });
+    }
+    if (
+      response.status !== 200
+      || typeof session?.accessToken !== 'string'
+      || typeof session?.refreshToken !== 'string'
+    ) {
+      throw new Error(`Lifecycle login did not return a session (HTTP ${response.status})`);
+    }
+    return session.accessToken;
+  }
+
   it('submits, independently reviews, audits, removes, and restores a village', async () => {
     const suffix = randomUUID();
-    const [contributorLogin, verifierLogin] = await Promise.all([
-      api.post('/api/v1/auth/login').send({ email: contributor.email, password }).expect(200),
-      api.post('/api/v1/auth/login').send({ email: verifier.email, password }).expect(200),
-    ]);
-    const contributorToken = contributorLogin.body.data.accessToken as string;
-    const verifierToken = verifierLogin.body.data.accessToken as string;
+    const contributorToken = await login(contributor);
+    const verifierToken = await login(verifier);
     const villageSlug = `http-lifecycle-${suffix}`;
     const unauthorizedSlug = `unauthorized-${suffix}`;
-    createdVillageSlugs.push(villageSlug, unauthorizedSlug);
+    const selfReviewSlug = `self-review-${suffix}`;
+    createdVillages.push(
+      { slug: villageSlug, createdBy: contributor.id },
+      { slug: selfReviewSlug, createdBy: verifier.id },
+      { slug: unauthorizedSlug, createdBy: contributor.id },
+      { slug: unauthorizedSlug, createdBy: verifier.id },
+    );
     await api
       .post('/api/v1/villages')
       .send({ slug: unauthorizedSlug, governorateId: '900001' })
@@ -109,8 +139,6 @@ describe('proposal review and audit HTTP lifecycle', () => {
       .send({ decision: 'verified' })
       .expect(403);
 
-    const selfReviewSlug = `self-review-${suffix}`;
-    createdVillageSlugs.push(selfReviewSlug);
     const verifierOwned = await api
       .post('/api/v1/villages')
       .set('Authorization', `Bearer ${verifierToken}`)
